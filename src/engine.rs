@@ -163,6 +163,7 @@ impl EsSpdxCheck {
     fn matches_file(&self, path: &Path) -> bool {
         // Check if we have a match for this entry for any registered
         // extension.
+        #[allow(clippy::collapsible_if)]
         if let Some(ext) = path.extension() {
             if self
                 .opts
@@ -175,6 +176,7 @@ impl EsSpdxCheck {
         }
 
         // Check if we have a match for the full file name.
+        #[allow(clippy::collapsible_if)]
         if let Some(name) = path.file_name() {
             if self
                 .opts

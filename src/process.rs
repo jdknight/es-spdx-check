@@ -100,6 +100,7 @@ fn check_spdx(data: &[u8]) -> SpdxStatus {
 
         // Attempt to detect if the last word in the remaining content is not
         // part of the SPDX expression. If it is not, exclude it from the check.
+        #[allow(clippy::collapsible_if)]
         if let Some(last) = rest.split_whitespace().next_back() {
             if !last
                 .chars()
