@@ -1,0 +1,23 @@
+# SPDX-License-Identifier: BSD-2-Clause
+# Copyright jdknight
+
+[package]
+name = "es-spdx-check"
+description = "es-spdx-check"
+version = "0.1.0-dev0"
+edition = "2024"
+license = "BSD-2-Clause"
+repository = "https://github.com/jdknight/es-spdx-check"
+
+include = [
+    "/src/",
+    "/support/",
+    "/tests/",
+    "/LICENSE",
+    "/README.md",
+    "/rustfmt.toml",
+]
+
+[features]
+default = []
+file-name-ref = []

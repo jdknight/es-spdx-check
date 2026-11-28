@@ -1,0 +1,14 @@
+# Extensions to include in scanning.
+ .awesome.extension
+.xyz
+
+# Extensions to exclude from scanning.
+!.another-extension
+
+# Filenames to include in scanning.
+SomeSpecialFile
+AnotherFile.cfg
+
+# Filenames to exclude from scanning.
+!ExcludeThisFile.ext
+!ExcludeAnotherFile

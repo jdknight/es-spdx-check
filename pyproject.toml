@@ -1,0 +1,31 @@
+[build-system]
+requires = ["maturin>=1.9.3,<2.0"]
+build-backend = "maturin"
+
+[project]
+name = "es-spdx-check"
+requires-python = ">=3.7"
+readme = 'README.md'
+license = 'BSD-2-Clause'
+classifiers = [
+    "Development Status :: 4 - Beta",
+    "Environment :: Console",
+    "Intended Audience :: Developers",
+    "Operating System :: OS Independent",
+    "Programming Language :: Rust",
+    "Topic :: Software Development :: Quality Assurance",
+]
+dynamic = [
+    "description",
+    "version",
+]
+
+[project.urls]
+Homepage = 'https://github.com/jdknight/es-spdx-check'
+Download = 'https://pypi.org/project/es-spdx-check/'
+Source = 'https://github.com/jdknight/es-spdx-check'
+
+[tool.maturin]
+bindings = "bin"
+module-name = "es-spdx-check"
+strip = true
