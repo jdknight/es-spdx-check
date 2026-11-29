@@ -125,6 +125,8 @@ pub const DEFAULT_TARGET_EXTENSIONS: &[&str] = &[
     "swift",
     "tcl",
     "tf",
+    "tpl",
+    "tpp",
     "ts",
     "tsx",
     "v",
