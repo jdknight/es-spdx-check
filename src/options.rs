@@ -7,8 +7,7 @@ use crate::defs::DEFAULT_EXCLUDE_DIR_SUFFIX_LIST;
 use crate::defs::DEFAULT_TARGET_EXTENSIONS;
 use crate::defs::DEFAULT_TARGET_NAMES;
 use crate::defs::DEFAULT_WORKERS;
-use crate::util::ExcludePattern;
-use crate::util::TargetEntry;
+use crate::util::Pattern;
 use crate::util::normalize_dirname;
 use crate::util::parse_exclude_pattern;
 use crate::util::parse_target_entry;
@@ -97,22 +96,23 @@ impl EsSpdxOptions {
     /// walking directories.
     pub fn add_excludes(
         &mut self,
-        patterns: impl IntoIterator<Item = ExcludePattern>,
+        patterns: impl IntoIterator<Item = Pattern>,
     ) {
         for pattern in patterns {
             match pattern {
-                ExcludePattern::Entire(slug) => {
+                Pattern::DirNameExclude(slug) => {
                     self.exclude_dirs_entire.insert(slug);
                 }
-                ExcludePattern::Prefix(slug) => {
+                Pattern::DirPrefixExclude(slug) => {
                     self.exclude_dirs_prefix.insert(slug);
                 }
-                ExcludePattern::Suffix(slug) => {
+                Pattern::DirSuffixExclude(slug) => {
                     self.exclude_dirs_suffix.insert(slug);
                 }
-                ExcludePattern::Include(_slug) => {
+                Pattern::DirNameInclude(_slug) => {
                     // ignore; include only for file configuration
                 }
+                _ => {}
             }
         }
     }
@@ -124,22 +124,23 @@ impl EsSpdxOptions {
     /// when walking directories.
     pub fn remove_excludes(
         &mut self,
-        patterns: impl IntoIterator<Item = ExcludePattern>,
+        patterns: impl IntoIterator<Item = Pattern>,
     ) {
         for pattern in patterns {
             match pattern {
-                ExcludePattern::Entire(slug) => {
+                Pattern::DirNameExclude(slug) => {
                     self.exclude_dirs_entire.remove(&slug);
                 }
-                ExcludePattern::Prefix(slug) => {
+                Pattern::DirPrefixExclude(slug) => {
                     self.exclude_dirs_prefix.remove(&slug);
                 }
-                ExcludePattern::Suffix(slug) => {
+                Pattern::DirSuffixExclude(slug) => {
                     self.exclude_dirs_suffix.remove(&slug);
                 }
-                ExcludePattern::Include(_slug) => {
+                Pattern::DirNameInclude(_slug) => {
                     // ignore; include only for file configuration
                 }
+                _ => {}
             }
         }
     }
@@ -151,22 +152,23 @@ impl EsSpdxOptions {
     /// excludes used in consideration when walking directories.
     pub fn update_excludes(
         &mut self,
-        patterns: impl IntoIterator<Item = ExcludePattern>,
+        patterns: impl IntoIterator<Item = Pattern>,
     ) {
         for pattern in patterns {
             match pattern {
-                ExcludePattern::Entire(slug) => {
+                Pattern::DirNameExclude(slug) => {
                     self.exclude_dirs_entire.insert(slug);
                 }
-                ExcludePattern::Prefix(slug) => {
+                Pattern::DirPrefixExclude(slug) => {
                     self.exclude_dirs_prefix.insert(slug);
                 }
-                ExcludePattern::Suffix(slug) => {
+                Pattern::DirSuffixExclude(slug) => {
                     self.exclude_dirs_suffix.insert(slug);
                 }
-                ExcludePattern::Include(slug) => {
+                Pattern::DirNameInclude(slug) => {
                     self.exclude_dirs_entire.remove(&slug);
                 }
+                _ => {}
             }
         }
     }
@@ -178,22 +180,23 @@ impl EsSpdxOptions {
     /// processed files found when walking directories.
     pub fn update_targets(
         &mut self,
-        targets: impl IntoIterator<Item = TargetEntry>,
+        targets: impl IntoIterator<Item = Pattern>,
     ) {
         for target in targets {
             match target {
-                TargetEntry::ExtensionInclude(slug) => {
+                Pattern::ExtensionInclude(slug) => {
                     self.target_extensions.insert(slug);
                 }
-                TargetEntry::ExtensionExclude(slug) => {
+                Pattern::ExtensionExclude(slug) => {
                     self.target_extensions.remove(&slug);
                 }
-                TargetEntry::NameInclude(slug) => {
+                Pattern::NameInclude(slug) => {
                     self.target_names.insert(slug);
                 }
-                TargetEntry::NameExclude(slug) => {
+                Pattern::NameExclude(slug) => {
                     self.target_names.remove(&slug);
                 }
+                _ => {}
             }
         }
     }
@@ -204,7 +207,7 @@ impl EsSpdxOptions {
 /// This call reads a file (i.e. ".esspdxignore") and compiles a list of
 /// exclude patterns defined in the file. It can then be used to update the
 /// internal exclude configuration state.
-pub fn compile_ignore_patterns(ignore_cfg: &Path) -> VecDeque<ExcludePattern> {
+pub fn compile_ignore_patterns(ignore_cfg: &Path) -> VecDeque<Pattern> {
     let mut patterns = VecDeque::new();
 
     if let Ok(content) = std::fs::read_to_string(ignore_cfg) {
@@ -239,7 +242,7 @@ pub fn compile_ignore_patterns(ignore_cfg: &Path) -> VecDeque<ExcludePattern> {
 /// This call reads a file (i.e. ".esspdxtargets") and compiles a list of
 /// file targets defined in the file. This includes file extensions and file
 /// names to be processed when updating internal targets to (not) check for.
-pub fn compile_file_targets(targets_cfg: &Path) -> VecDeque<TargetEntry> {
+pub fn compile_file_targets(targets_cfg: &Path) -> VecDeque<Pattern> {
     let mut targets = VecDeque::new();
 
     if let Ok(content) = std::fs::read_to_string(targets_cfg) {
@@ -331,7 +334,7 @@ mod tests {
             target
         );
 
-        opts.add_excludes(vec![ExcludePattern::Entire(target.clone())]);
+        opts.add_excludes(vec![Pattern::DirNameExclude(target.clone())]);
 
         let target = OsString::from(".new-dir");
         assert!(
@@ -354,7 +357,7 @@ mod tests {
             target
         );
 
-        opts.remove_excludes(vec![ExcludePattern::Entire(target.clone())]);
+        opts.remove_excludes(vec![Pattern::DirNameExclude(target.clone())]);
 
         assert!(
             !opts.exclude_dirs_entire.contains(&target),
@@ -386,8 +389,8 @@ mod tests {
         );
 
         opts.update_excludes(vec![
-            ExcludePattern::Entire(target_to_add.clone()),
-            ExcludePattern::Include(target_to_rmv.clone()),
+            Pattern::DirNameExclude(target_to_add.clone()),
+            Pattern::DirNameInclude(target_to_rmv.clone()),
         ]);
 
         assert!(
@@ -417,7 +420,7 @@ mod tests {
             target
         );
 
-        opts.add_excludes(vec![ExcludePattern::Prefix(target.clone())]);
+        opts.add_excludes(vec![Pattern::DirPrefixExclude(target.clone())]);
 
         assert!(
             opts.exclude_dirs_prefix.contains(&target),
@@ -439,7 +442,7 @@ mod tests {
             target
         );
 
-        opts.remove_excludes(vec![ExcludePattern::Prefix(target.clone())]);
+        opts.remove_excludes(vec![Pattern::DirPrefixExclude(target.clone())]);
 
         let target = OsString::from(".aider.tags.cache.");
         assert!(
@@ -453,7 +456,7 @@ mod tests {
     #[test]
     fn opts_exclude_dirs_prefix_update() {
         let mut opts = EsSpdxOptions::new();
-        opts.update_excludes(vec![ExcludePattern::Prefix(OsString::from(
+        opts.update_excludes(vec![Pattern::DirPrefixExclude(OsString::from(
             ".some-prefix",
         ))]);
 
@@ -478,7 +481,7 @@ mod tests {
             target
         );
 
-        opts.add_excludes(vec![ExcludePattern::Suffix(target.clone())]);
+        opts.add_excludes(vec![Pattern::DirSuffixExclude(target.clone())]);
 
         assert!(
             opts.exclude_dirs_suffix.contains(&target),
@@ -500,7 +503,7 @@ mod tests {
             target
         );
 
-        opts.remove_excludes(vec![ExcludePattern::Suffix(target.clone())]);
+        opts.remove_excludes(vec![Pattern::DirSuffixExclude(target.clone())]);
 
         assert!(
             !opts.exclude_dirs_suffix.contains(&target),
@@ -522,7 +525,7 @@ mod tests {
             target
         );
 
-        opts.update_excludes(vec![ExcludePattern::Suffix(target.clone())]);
+        opts.update_excludes(vec![Pattern::DirSuffixExclude(target.clone())]);
 
         assert!(
             opts.exclude_dirs_suffix.contains(&target),
@@ -570,10 +573,10 @@ mod tests {
         );
 
         opts.update_targets(vec![
-            TargetEntry::ExtensionInclude(ext_to_add.clone()),
-            TargetEntry::ExtensionExclude(ext_to_rmv.clone()),
-            TargetEntry::NameInclude(name_to_add.clone()),
-            TargetEntry::NameExclude(name_to_rmv.clone()),
+            Pattern::ExtensionInclude(ext_to_add.clone()),
+            Pattern::ExtensionExclude(ext_to_rmv.clone()),
+            Pattern::NameInclude(name_to_add.clone()),
+            Pattern::NameExclude(name_to_rmv.clone()),
         ]);
 
         assert!(
@@ -614,11 +617,11 @@ mod tests {
         assert_eq!(
             patterns,
             vec![
-                ExcludePattern::Entire(OsString::from("my-directory")),
-                ExcludePattern::Entire(OsString::from("another-directory")),
-                ExcludePattern::Prefix(OsString::from(".prefixed-dir")),
-                ExcludePattern::Suffix(OsString::from(".suffixed-dir")),
-                ExcludePattern::Include(OsString::from("scan-this-directory")),
+                Pattern::DirNameExclude(OsString::from("my-directory")),
+                Pattern::DirNameExclude(OsString::from("another-directory")),
+                Pattern::DirPrefixExclude(OsString::from(".prefixed-dir")),
+                Pattern::DirSuffixExclude(OsString::from(".suffixed-dir")),
+                Pattern::DirNameInclude(OsString::from("scan-this-directory")),
             ]
         );
     }
@@ -632,17 +635,13 @@ mod tests {
         assert_eq!(
             targets,
             vec![
-                TargetEntry::ExtensionInclude(OsString::from(
-                    "awesome.extension"
-                )),
-                TargetEntry::ExtensionInclude(OsString::from("xyz")),
-                TargetEntry::ExtensionExclude(OsString::from(
-                    "another-extension"
-                )),
-                TargetEntry::NameInclude(OsString::from("somespecialfile")),
-                TargetEntry::NameInclude(OsString::from("anotherfile.cfg")),
-                TargetEntry::NameExclude(OsString::from("excludethisfile.ext")),
-                TargetEntry::NameExclude(OsString::from("excludeanotherfile")),
+                Pattern::ExtensionInclude(OsString::from("awesome.extension")),
+                Pattern::ExtensionInclude(OsString::from("xyz")),
+                Pattern::ExtensionExclude(OsString::from("another-extension")),
+                Pattern::NameInclude(OsString::from("somespecialfile")),
+                Pattern::NameInclude(OsString::from("anotherfile.cfg")),
+                Pattern::NameExclude(OsString::from("excludethisfile.ext")),
+                Pattern::NameExclude(OsString::from("excludeanotherfile")),
             ]
         );
     }
