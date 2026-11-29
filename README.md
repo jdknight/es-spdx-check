@@ -1,7 +1,7 @@
 # es-spdx-check
 
 Extremely Simple SPDX Check is a utility which can scan source files and
-report if a valid [SPDX license expression][spdx-license-nfo] is set.
+report if valid [SPDX license expressions][spdx-license-nfo] are set.
 
 ## Installation
 
