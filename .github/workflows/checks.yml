@@ -7,7 +7,27 @@ on:
   push:
     branches:
       - main
+    paths:
+      - '.github/workflows/_build.yml'
+      - '.github/workflows/_lint-and-test.yml'
+      - '.github/workflows/checks.yml'
+      - 'src/**'
+      - 'tests/**'
+      - 'Cargo.lock'
+      - 'Cargo.toml'
+      - 'pyproject.toml'
+      - 'rustfmt.toml'
   pull_request:
+    paths:
+      - '.github/workflows/_build.yml'
+      - '.github/workflows/_lint-and-test.yml'
+      - '.github/workflows/checks.yml'
+      - 'src/**'
+      - 'tests/**'
+      - 'Cargo.lock'
+      - 'Cargo.toml'
+      - 'pyproject.toml'
+      - 'rustfmt.toml'
   workflow_dispatch:
 
 permissions:
@@ -22,4 +42,3 @@ jobs:
     name: Build
     needs: [checks]
     uses: ./.github/workflows/_build.yml
-
