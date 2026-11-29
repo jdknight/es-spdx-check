@@ -50,6 +50,9 @@ fn main() -> ExitCode {
     // Flag if operating in a mode where we output default ignore list.
     let mut gen_ignore = false;
 
+    // Flag if showing the resolved configuration.
+    let mut show_cfg = false;
+
     // Tracking the target directory we are processing.
     let mut target: Option<PathBuf> = None;
 
@@ -107,6 +110,9 @@ fn main() -> ExitCode {
                 if let Some(pattern) = val.to_str().and_then(parse_pattern) {
                     cli_patterns_drop.push_back(pattern);
                 }
+            }
+            Some("--show-configuration") => {
+                show_cfg = true;
             }
             Some("--verbose" | "-v") => {
                 logger::set_verbose(true);
@@ -220,6 +226,13 @@ fn main() -> ExitCode {
         std::thread::available_parallelism().unwrap_or(DEFAULT_WORKERS)
     });
 
+    // If asked to show the configuration, print it now after everything
+    // has been setup.
+    if show_cfg {
+        opts.output();
+        return ExitCode::SUCCESS;
+    }
+
     // Additional verbose prints.
     if logger::is_verbose() {
         verbose!("number of worker threads: {}", opts.workers);
@@ -278,6 +291,7 @@ Options:
   --generate-ignore     Generating the default ".esspdxignore" configuration
   --help, -h            Print help
   --include, -i <dir>   Re-include filtered directories to be scanned
+  --show-configuration  Output the configuration to be used for scanning
   --verbose, -v         Enable verbose prints
   --version, -V         Print version
   --workers, -w         Configure how many worker threads to use

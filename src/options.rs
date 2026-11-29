@@ -202,6 +202,71 @@ impl EsSpdxOptions {
             }
         }
     }
+
+    /// Output the current configuration.
+    pub fn output(&self) {
+        println!("[es-spdx-check configuration]");
+
+        if !self.exclude_dirs_entire.is_empty() {
+            let mut sorted: Vec<_> = self.exclude_dirs_entire.iter().collect();
+            sorted.sort();
+
+            println!("\n(excluded directories)");
+            for entry in sorted {
+                println!("{}", entry.to_string_lossy());
+            }
+        }
+
+        if !self.exclude_dirs_prefix.is_empty() {
+            let mut sorted: Vec<_> = self.exclude_dirs_prefix.iter().collect();
+            sorted.sort();
+
+            println!("\n(excluded directories; prefixes)");
+            for entry in sorted {
+                println!("{}", entry.to_string_lossy());
+            }
+        }
+
+        if !self.exclude_dirs_suffix.is_empty() {
+            let mut sorted: Vec<_> = self.exclude_dirs_suffix.iter().collect();
+            sorted.sort();
+
+            println!("\n(excluded directories; suffixes)");
+            for entry in sorted {
+                println!("{}", entry.to_string_lossy());
+            }
+        }
+
+        if !self.exclude_names.is_empty() {
+            let mut sorted: Vec<_> = self.exclude_names.iter().collect();
+            sorted.sort();
+
+            println!("\n(excluded names)");
+            for entry in sorted {
+                println!("{}", entry.to_string_lossy());
+            }
+        }
+
+        if !self.target_extensions.is_empty() {
+            let mut sorted: Vec<_> = self.target_extensions.iter().collect();
+            sorted.sort();
+
+            println!("\n(included extensions)");
+            for entry in sorted {
+                println!("{}", entry.to_string_lossy());
+            }
+        }
+
+        if !self.target_names.is_empty() {
+            let mut sorted: Vec<_> = self.target_names.iter().collect();
+            sorted.sort();
+
+            println!("\n(included names)");
+            for entry in sorted {
+                println!("{}", entry.to_string_lossy());
+            }
+        }
+    }
 }
 
 /// Compiles a list of configuration patterns from a provided file.
