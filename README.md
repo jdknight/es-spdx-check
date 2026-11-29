@@ -1,5 +1,10 @@
 # es-spdx-check
 
+[![pip Version](https://badgen.net/pypi/v/es-spdx-check?label=PyPI)](https://pypi.python.org/pypi/es-spdx-check)
+[![Cargo Package](https://badgen.net/static/Cargo/Package/e8ac3b)](https://crates.io/crates/es-spdx-check)
+
+## Overview
+
 Extremely Simple SPDX Check is a utility which can scan source files and
 report if valid [SPDX license expressions][spdx-license-nfo] are set.
 
