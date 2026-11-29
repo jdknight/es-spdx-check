@@ -18,6 +18,8 @@ pipx install es-spdx-check
 pip install -U es-spdx-check
  (or)
 python -m pip install -U es-spdx-check
+ (or)
+cargo install es-spdx-check
 ```
 
 ## Usage
