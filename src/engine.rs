@@ -161,6 +161,19 @@ impl EsSpdxCheck {
     /// or even the file name (based on configured targets) and return a
     /// boolean on if it should be processed.
     fn matches_file(&self, path: &Path) -> bool {
+        // Check if this file name matches a file to exclude.
+        #[allow(clippy::collapsible_if)]
+        if let Some(name) = path.file_name() {
+            if self
+                .opts
+                .exclude_names
+                .iter()
+                .any(|t| t.eq_ignore_ascii_case(name))
+            {
+                return false;
+            }
+        }
+
         // Check if we have a match for this entry for any registered
         // extension.
         #[allow(clippy::collapsible_if)]

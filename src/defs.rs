@@ -229,6 +229,27 @@ pub const DEFAULT_EXCLUDE_DIR_SUFFIX_LIST: &[&str] = &[
     ".egg-info",
 ];
 
+/// Default list used for file names to exclude/ignore.
+#[rustfmt::skip]
+pub const DEFAULT_EXCLUDE_NAME_ENTIRE_LIST: &[&str] = &[
+    "application.yaml",
+    "application.yml",
+    "conf.yaml",
+    "conf.yml",
+    "config.yaml",
+    "config.yml",
+    "configs.yaml",
+    "configs.yml",
+    "credentials.yaml",
+    "credentials.yml",
+    "secrets.yaml",
+    "secrets.yml",
+    "settings.yaml",
+    "settings.yml",
+    "values.yaml",
+    "values.yml",
+];
+
 /// Filename used for an exclude/include file-based configuration.
 pub const ESSPDX_IGNORE_FILENAME: &str = ".esspdxignore";
 

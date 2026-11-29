@@ -12,6 +12,7 @@ mod util;
 use crate::defs::DEFAULT_EXCLUDE_DIR_ENTIRE_LIST;
 use crate::defs::DEFAULT_EXCLUDE_DIR_PREFIX_LIST;
 use crate::defs::DEFAULT_EXCLUDE_DIR_SUFFIX_LIST;
+use crate::defs::DEFAULT_EXCLUDE_NAME_ENTIRE_LIST;
 use crate::defs::DEFAULT_TARGET_EXTENSIONS;
 use crate::defs::DEFAULT_TARGET_NAMES;
 use crate::defs::DEFAULT_WORKERS;
@@ -174,9 +175,12 @@ fn main() -> ExitCode {
         sorted.sort_unstable();
 
         sorted.extend(
-            DEFAULT_TARGET_EXTENSIONS
+            DEFAULT_EXCLUDE_NAME_ENTIRE_LIST
                 .iter()
-                .map(|s| format!("!.{s}"))
+                .map(|&s| s.to_owned())
+                .chain(
+                    DEFAULT_TARGET_EXTENSIONS.iter().map(|s| format!("!.{s}")),
+                )
                 .chain(DEFAULT_TARGET_NAMES.iter().map(|s| format!("!{s}"))),
         );
 
