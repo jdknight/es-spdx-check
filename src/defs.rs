@@ -162,7 +162,7 @@ pub const DEFAULT_TARGET_NAMES: &[&str] = &[
 
 /// Default list used for directories to exclude/ignore.
 #[rustfmt::skip]
-pub const DEFAULT_EXCLUDE_ENTIRE_LIST: &[&str] = &[
+pub const DEFAULT_EXCLUDE_DIR_ENTIRE_LIST: &[&str] = &[
     ".AppleDouble",
     ".angular",
     ".astro",
@@ -217,15 +217,15 @@ pub const DEFAULT_EXCLUDE_ENTIRE_LIST: &[&str] = &[
     "venv",
 ];
 
-/// Default list used for directories to exclude/ignore.
+/// Default list used for directory prefixes to exclude/ignore.
 #[rustfmt::skip]
-pub const DEFAULT_EXCLUDE_PREFIX_LIST: &[&str] = &[
+pub const DEFAULT_EXCLUDE_DIR_PREFIX_LIST: &[&str] = &[
     ".aider.tags.cache.",
 ];
 
-/// Default list used for directories to exclude/ignore.
+/// Default list used for directory suffixes to exclude/ignore.
 #[rustfmt::skip]
-pub const DEFAULT_EXCLUDE_SUFFIX_LIST: &[&str] = &[
+pub const DEFAULT_EXCLUDE_DIR_SUFFIX_LIST: &[&str] = &[
     ".egg-info",
 ];
 

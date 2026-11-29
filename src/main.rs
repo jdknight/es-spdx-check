@@ -9,9 +9,9 @@ mod process;
 mod spdx;
 mod util;
 
-use crate::defs::DEFAULT_EXCLUDE_ENTIRE_LIST;
-use crate::defs::DEFAULT_EXCLUDE_PREFIX_LIST;
-use crate::defs::DEFAULT_EXCLUDE_SUFFIX_LIST;
+use crate::defs::DEFAULT_EXCLUDE_DIR_ENTIRE_LIST;
+use crate::defs::DEFAULT_EXCLUDE_DIR_PREFIX_LIST;
+use crate::defs::DEFAULT_EXCLUDE_DIR_SUFFIX_LIST;
 use crate::defs::DEFAULT_TARGET_EXTENSIONS;
 use crate::defs::DEFAULT_TARGET_NAMES;
 use crate::defs::DEFAULT_WORKERS;
@@ -176,11 +176,19 @@ fn main() -> ExitCode {
     // default options and write each entry to the standard output stream
     // (which users can pipe to a file).
     if gen_ignore {
-        let mut sorted: Vec<String> = DEFAULT_EXCLUDE_ENTIRE_LIST
+        let mut sorted: Vec<String> = DEFAULT_EXCLUDE_DIR_ENTIRE_LIST
             .iter()
             .map(|&s| s.to_owned())
-            .chain(DEFAULT_EXCLUDE_PREFIX_LIST.iter().map(|s| format!("{s}*")))
-            .chain(DEFAULT_EXCLUDE_SUFFIX_LIST.iter().map(|s| format!("*{s}")))
+            .chain(
+                DEFAULT_EXCLUDE_DIR_PREFIX_LIST
+                    .iter()
+                    .map(|s| format!("{s}*")),
+            )
+            .chain(
+                DEFAULT_EXCLUDE_DIR_SUFFIX_LIST
+                    .iter()
+                    .map(|s| format!("*{s}")),
+            )
             .collect();
         sorted.sort_unstable();
 

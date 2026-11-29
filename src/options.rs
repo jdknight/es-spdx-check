@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: BSD-2-Clause
 // Copyright jdknight
 
-use crate::defs::DEFAULT_EXCLUDE_ENTIRE_LIST;
-use crate::defs::DEFAULT_EXCLUDE_PREFIX_LIST;
-use crate::defs::DEFAULT_EXCLUDE_SUFFIX_LIST;
+use crate::defs::DEFAULT_EXCLUDE_DIR_ENTIRE_LIST;
+use crate::defs::DEFAULT_EXCLUDE_DIR_PREFIX_LIST;
+use crate::defs::DEFAULT_EXCLUDE_DIR_SUFFIX_LIST;
 use crate::defs::DEFAULT_TARGET_EXTENSIONS;
 use crate::defs::DEFAULT_TARGET_NAMES;
 use crate::defs::DEFAULT_WORKERS;
@@ -47,21 +47,21 @@ impl EsSpdxOptions {
     pub fn new() -> Self {
         // Track the number of directories we exclude (full name).
         let exclude_dirs_entire: HashSet<OsString> =
-            DEFAULT_EXCLUDE_ENTIRE_LIST
+            DEFAULT_EXCLUDE_DIR_ENTIRE_LIST
                 .iter()
                 .map(OsString::from)
                 .collect();
 
         // Track the number of directories we exclude (prefix entries).
         let exclude_dirs_prefix: HashSet<OsString> =
-            DEFAULT_EXCLUDE_PREFIX_LIST
+            DEFAULT_EXCLUDE_DIR_PREFIX_LIST
                 .iter()
                 .map(OsString::from)
                 .collect();
 
         // Track the number of directories we exclude (suffix entries).
         let exclude_dirs_suffix: HashSet<OsString> =
-            DEFAULT_EXCLUDE_SUFFIX_LIST
+            DEFAULT_EXCLUDE_DIR_SUFFIX_LIST
                 .iter()
                 .map(OsString::from)
                 .collect();
