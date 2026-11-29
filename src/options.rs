@@ -45,21 +45,21 @@ impl EsSpdxOptions {
     /// Prepares a new options instance populated with defaults for all
     /// tracked configuration options.
     pub fn new() -> Self {
-        // Track the number of directories we exclude (full name).
+        // Track the directories we exclude (full name).
         let exclude_dirs_entire: HashSet<OsString> =
             DEFAULT_EXCLUDE_DIR_ENTIRE_LIST
                 .iter()
                 .map(OsString::from)
                 .collect();
 
-        // Track the number of directories we exclude (prefix entries).
+        // Track the directories we exclude (prefix entries).
         let exclude_dirs_prefix: HashSet<OsString> =
             DEFAULT_EXCLUDE_DIR_PREFIX_LIST
                 .iter()
                 .map(OsString::from)
                 .collect();
 
-        // Track the number of directories we exclude (suffix entries).
+        // Track the directories we exclude (suffix entries).
         let exclude_dirs_suffix: HashSet<OsString> =
             DEFAULT_EXCLUDE_DIR_SUFFIX_LIST
                 .iter()
