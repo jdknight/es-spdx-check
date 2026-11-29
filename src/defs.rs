@@ -232,9 +232,6 @@ pub const DEFAULT_EXCLUDE_DIR_SUFFIX_LIST: &[&str] = &[
 /// Filename used for an exclude/include file-based configuration.
 pub const ESSPDX_IGNORE_FILENAME: &str = ".esspdxignore";
 
-/// Filename used for a extension/names targets via file-based configuration.
-pub const ESSPDX_TARGETS_FILENAME: &str = ".esspdxtargets";
-
 /// Metadata key for a SPDX license identifier.
 pub const SPDX_LICENSE_IDENTIFIER: &str = "SPDX-License-Identifier:";
 

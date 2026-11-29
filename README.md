@@ -51,34 +51,28 @@ es-spdx-check --workers $(nproc --ignore=1)
 Users can exclude directories from a scan using `--exclude`:
 
 ```shell
-es-spdx-check --exclude tests
+es-spdx-check --exclude tests/
 ```
 
 The `--include` argument can be used to include any default excluded path.
-If a `.esspdxignore` file exists, it can be used to hint directories to
-exclude or include (`!`-prefixed). For example:
+If a `.esspdxignore` file exists, it can be used to hint directories and
+files to exclude or include (`!`-prefixed). For example:
 
 ```
-# exclude tests
+# exclude the tests directory
 tests/
 
-# allow checking target directory
+# allow checking the target directory
 !target/
-```
 
-This tool defines a set of default file names and extensions to scan. If a
-`.esspdxtargets` file exists, it can be used to hint at additional file names
-or extensions to check for; or not checked for (`!`-prefixed). For example:
+# perform checks on any files with a ".custom" extension
+!.custom
 
-```
-# perform checks on any ".custom" extension
-.custom
-
-# perform checks on file named "CustomFile"
-CustomFile
+# perform checks on files named "CustomFile"
+!CustomFile
 
 # ignore any scripts
-!.sh
+.sh
 ```
 
 

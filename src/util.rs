@@ -1,52 +1,9 @@
 // SPDX-License-Identifier: BSD-2-Clause
 // Copyright jdknight
 
+use std::ffi::OsStr;
 use std::ffi::OsString;
 use std::path::Path;
-
-/// Helper which can find a character that is either a path separator or
-/// whitespace character.
-const fn is_trim_char(b: &u8) -> bool {
-    matches!(*b, b'/' | b'\\') || b.is_ascii_whitespace()
-}
-
-/// Normalizes a directory path by trimming leading and trailing slashes
-/// and ASCII whitespace.
-///
-/// Returns `None` if the input is empty or contains only whitespace and
-/// path separators.
-///
-/// # Examples
-///
-/// ```
-/// use std::ffi::OsString;
-/// ```
-/// ```
-/// let dir = OsString::from("folder/");
-/// assert_eq!(normalize_dirname(dir), Some(OsString::from("folder")));
-/// ```
-pub fn normalize_dirname(dir: OsString) -> Option<OsString> {
-    // Convert path string into a vector of bytes for manipulation.
-    let mut data = dir.into_encoded_bytes();
-
-    // Look for the first position that is not a separator/whitespace. If
-    // we have not found a start, this will stop and return `None`.
-    let start = data.iter().position(|b| !is_trim_char(b))?;
-
-    // Since we have a start, look for the last position that is not a
-    // separator/whitespace. We can unwrap since `start` has already proved
-    // that at least one byte exists.
-    let end = data.iter().rposition(|b| !is_trim_char(b)).unwrap() + 1;
-
-    // Adjust the window (if needed) to exclude path separators and whitespaces.
-    data.copy_within(start..end, 0);
-    data.truncate(end - start);
-
-    // Convert the encoded bytes back to an OsString. Since on the mutable
-    // bytes only dropped /, \ and ASCI whitespaces; this value should safely
-    // convert back to an OsString (i.e. does not break UTF-8/WTF-8).
-    Some(unsafe { OsString::from_encoded_bytes_unchecked(data) })
-}
 
 /// Types of configuration pattern types.
 #[derive(Debug, PartialEq)]
@@ -69,95 +26,85 @@ pub enum Pattern {
     NameInclude(OsString),
 }
 
-/// Parse the exclude pattern type from a directory path.
+/// Parse a configuration pattern type from a raw configuration string.
 ///
-/// This call accepts a "raw" directory entry used for an exclude path entry
+/// This call accepts a raw pattern entry used for an exclude/include path entry
 /// and checks for a basic wildcard prefix/suffix or negation hint. A pattern
-/// type is returned with the directory name without the these hints. This
-/// allows (un)registering certain entries under respective exclusion lists.
+/// type is returned with the path name without the these hints. This allows
+/// (un)registering certain entries under respective exclusion/inclusion lists.
 ///
 /// ```
 /// use crate::util::Pattern;
 /// use std::ffi::OsString;
 /// ```
 /// ```
-/// let dir = OsString::from("*folder");
+/// let dir = OsString::from("*folder/");
 /// let expected = Pattern::DirSuffixExclude(OsString::from("folder"));
-/// assert_eq!(parse_exclude_pattern(dir), Some(expected));
+/// assert_eq!(parse_pattern(dir), Some(expected));
 /// ```
-pub fn parse_exclude_pattern(dir: OsString) -> Option<Pattern> {
-    // Convert path string into a vector of bytes for manipulation.
-    let mut data = dir.into_encoded_bytes();
+pub fn parse_pattern<S: AsRef<OsStr>>(entry: S) -> Option<Pattern> {
+    let data = entry.as_ref().as_encoded_bytes();
 
     // Check if the first character is an exclamation to hint if this is
-    // actually an inclusion hint.
-    let has_exclamation = data.first() == Some(&b'!');
-    let offset = usize::from(has_exclamation);
+    // actually an negation hint.
+    let is_negation = data.first() == Some(&b'!');
+    let mut offset = usize::from(is_negation);
+
+    // Check if the last character is a path separator to hint if this is
+    // directory-related pattern configuration.
+    let is_directory = matches!(data.last(), Some(b'/' | b'\\'));
+    let tail_offset = usize::from(is_directory);
+
+    // Check if a file-related entry, if this is a extension hint.
+    let is_extension = !is_directory && data.get(offset) == Some(&b'.');
+    offset += usize::from(is_extension);
+
+    // Narrow down the value to exclude any pattern type hints.
+    let inner = data.get(offset..data.len().saturating_sub(tail_offset))?;
 
     // Look for the first position that is not an asterisk. If we have not
     // found a start, this will stop and return `None`.
-    let start = offset + data.iter().position(|&b| b != b'*')?;
+    let start = inner.iter().position(|&b| b != b'*')?;
 
     // Since we have a start, look for the last position that is not an
     // asterisk. We can unwrap since `start` has already proved that at
     // least one byte exists.
-    let end = data.iter().rposition(|&b| b != b'*').unwrap() + 1;
+    let end = inner.iter().rposition(|&b| b != b'*').unwrap() + 1;
 
-    // Determine if this was pattern which has a leading asterisk or a
-    // trailing asterisk; and decide which pattern type to classify this
-    // string under.
-    let variant: fn(OsString) -> Pattern = if has_exclamation {
-        Pattern::DirNameInclude
-    } else if end < data.len() {
-        Pattern::DirPrefixExclude
-    } else if start > 0 {
-        Pattern::DirSuffixExclude
+    // Track if this was a prefix hint.
+    //
+    // A entry may have set a prefix and suffix hint, but we only support
+    // one of these. We default to a prefix hint over a suffix hint.
+    let is_prefix_hint = end < inner.len();
+
+    // Reform the string removing any leading/trailing asterisks and lower case
+    // since our case-insensitive.
+    let trimmed = &inner[start..end].to_ascii_lowercase();
+
+    // Decide which pattern type to classify this string under.
+    let variant: fn(OsString) -> Pattern = if is_directory {
+        if is_negation {
+            Pattern::DirNameInclude
+        } else if is_prefix_hint {
+            Pattern::DirPrefixExclude
+        } else if start > 0 {
+            Pattern::DirSuffixExclude
+        } else {
+            Pattern::DirNameExclude
+        }
+    } else if is_extension && is_negation {
+        Pattern::ExtensionInclude
+    } else if is_extension {
+        Pattern::ExtensionExclude
+    } else if is_negation {
+        Pattern::NameInclude
     } else {
-        Pattern::DirNameExclude
+        Pattern::NameExclude
     };
 
-    // Reform the string removing any leading/trailing asterisks.
-    if start > 0 {
-        data.copy_within(start..end, 0);
-    }
-    data.truncate(end - start);
-
-    Some(variant(unsafe {
-        OsString::from_encoded_bytes_unchecked(data)
-    }))
-}
-
-/// Parse a target entry from a raw target configuration.
-///
-/// This call accepts a target configuration entry used for hinting file
-/// extensions and names to either include or exclude.
-pub fn parse_target_entry(entry: &str) -> Option<Pattern> {
-    let entry = entry.trim().to_lowercase();
-    if entry.is_empty() {
-        return None;
-    }
-
-    // Check if this entry is an "exclude" to hint to unregister an entry.
-    if let Some(rest) = entry.strip_prefix('!') {
-        let rest = rest.trim();
-        if rest.is_empty() {
-            return None;
-        }
-
-        // If leading with a dot, consider this a file extension check.
-        if let Some(ext) = rest.strip_prefix('.') {
-            Some(Pattern::ExtensionExclude(ext.into()))
-        // Otherwise, consider this to be a file name entry.
-        } else {
-            Some(Pattern::NameExclude(rest.into()))
-        }
-    // If leading with a dot, consider this a file extension check.
-    } else if let Some(ext) = entry.strip_prefix('.') {
-        Some(Pattern::ExtensionInclude(ext.into()))
-    // Otherwise, consider this to be a file name entry.
-    } else {
-        Some(Pattern::NameInclude(entry.into()))
-    }
+    Some(variant(
+        unsafe { OsStr::from_encoded_bytes_unchecked(trimmed) }.to_os_string(),
+    ))
 }
 
 /// Format a path into a consistent output for user display.
@@ -183,117 +130,59 @@ mod tests {
     use super::*;
 
     #[test]
-    fn normalize_dirname_no_change() {
-        let input = OsString::from("example");
-        assert_eq!(normalize_dirname(input), Some(OsString::from("example")));
-    }
-
-    #[test]
-    fn normalize_dirname_expected_trims() {
-        let input = OsString::from("  /\\test\\ / \n\t");
-        assert_eq!(normalize_dirname(input), Some(OsString::from("test")));
-    }
-
-    #[test]
-    fn normalize_dirname_none_for_empty() {
-        assert_eq!(normalize_dirname(OsString::from("")), None);
-        assert_eq!(normalize_dirname(OsString::from("   ")), None);
-        assert_eq!(normalize_dirname(OsString::from("///\\\\\\")), None);
-        assert_eq!(normalize_dirname(OsString::from(" / \\ \n ")), None);
-    }
-
-    #[test]
-    fn normalize_dirname_unicode_characters() {
-        let input = OsString::from(" /📁_folder_日本語/ ");
-        assert_eq!(
-            normalize_dirname(input),
-            Some(OsString::from("📁_folder_日本語"))
-        );
-    }
-
-    #[cfg(unix)]
-    #[test]
-    fn normalize_dirname_preserves_invalid_utf8_on_unix() {
-        use std::os::unix::ffi::OsStringExt;
-
-        // Verify that a valid Linux path which may not be UTF-8 supported
-        // (0xff/0xfe) is maintained.
-        let input = OsString::from_vec(b" /dir_\xff_\xfe/ ".to_vec());
-        let expected = OsString::from_vec(b"dir_\xff_\xfe".to_vec());
-        assert_eq!(normalize_dirname(input), Some(expected));
-    }
-
-    #[cfg(windows)]
-    #[test]
-    fn normalize_dirname_preserves_unpaired_surrogates_on_windows() {
-        use std::os::windows::ffi::OsStringExt;
-
-        // Verify that a valid Windows path which may not be UTF-16 supported
-        // (unpaired UTF-16 surrogate; 0xd800) is maintained.
-        let input: Vec<u16> =
-            vec![b' ' as u16, b'\\' as u16, 0xd800, b'/' as u16, b' ' as u16];
-        let expected: Vec<u16> = vec![0xd800];
-
-        assert_eq!(
-            normalize_dirname(OsString::from_wide(&input)),
-            Some(OsString::from_wide(&expected)),
-        );
-    }
-
-    #[test]
-    fn parse_exclude_pattern_no_change() {
-        let input = OsString::from("example");
+    fn parse_pattern_dir_exclude_default() {
+        let input = "example/";
         let output = Pattern::DirNameExclude(OsString::from("example"));
-        assert_eq!(parse_exclude_pattern(input), Some(output));
+        assert_eq!(parse_pattern(input), Some(output));
     }
 
     #[test]
-    fn parse_exclude_pattern_prefix_hint() {
-        let input = OsString::from("example*");
+    fn parse_pattern_dir_exclude_prefix_hint() {
+        let input = "example*/";
         let output = Pattern::DirPrefixExclude(OsString::from("example"));
-        assert_eq!(parse_exclude_pattern(input), Some(output));
+        assert_eq!(parse_pattern(input), Some(output));
     }
 
     #[test]
-    fn parse_exclude_pattern_suffix_hint() {
-        let input = OsString::from("*example");
+    fn parse_pattern_dir_exclude_suffix_hint() {
+        let input = "*example/";
         let output = Pattern::DirSuffixExclude(OsString::from("example"));
-        assert_eq!(parse_exclude_pattern(input), Some(output));
+        assert_eq!(parse_pattern(input), Some(output));
     }
 
     #[test]
-    fn parse_exclude_pattern_include_hint() {
-        let input = OsString::from("!example");
+    fn parse_pattern_dir_include_hint() {
+        let input = "!example/";
         let output = Pattern::DirNameInclude(OsString::from("example"));
-        assert_eq!(parse_exclude_pattern(input), Some(output));
+        assert_eq!(parse_pattern(input), Some(output));
     }
 
     #[test]
-    fn parse_target_entry_extension_exclude_hint() {
-        let input = "!.awesome.extension";
-        let output = Pattern::ExtensionExclude("awesome.extension".into());
-        assert_eq!(parse_target_entry(input), Some(output));
+    fn parse_pattern_file_extension_include_hint() {
+        let input = "!.awesome.ext";
+        let output = Pattern::ExtensionInclude(OsString::from("awesome.ext"));
+        assert_eq!(parse_pattern(input), Some(output));
     }
 
     #[test]
-    fn parse_target_entry_extension_include_hint() {
-        let input = " .awesome.extension";
-        let output = Pattern::ExtensionInclude("awesome.extension".into());
-        assert_eq!(parse_target_entry(input), Some(output));
+    fn parse_pattern_file_extension_exclude_hint() {
+        let input = ".awesome.ext";
+        let output = Pattern::ExtensionExclude(OsString::from("awesome.ext"));
+        assert_eq!(parse_pattern(input), Some(output));
     }
 
     #[test]
-    fn parse_target_entry_name_exclude_hint() {
+    fn parse_pattern_file_name_exclude_hint() {
+        let input = "SomeName";
+        let output = Pattern::NameExclude(OsString::from("somename"));
+        assert_eq!(parse_pattern(input), Some(output));
+    }
+
+    #[test]
+    fn parse_pattern_file_name_include_hint() {
         let input = "!SomeName";
-        let output = Pattern::NameExclude("somename".into());
-        assert_eq!(parse_target_entry(input), Some(output));
-    }
-
-    #[test]
-    fn parse_target_entry_name_include_hint() {
-        let input = "SomeName ";
-        let output = Pattern::NameInclude("somename".into());
-        assert_eq!(parse_target_entry(input), Some(output));
+        let output = Pattern::NameInclude(OsString::from("somename"));
+        assert_eq!(parse_pattern(input), Some(output));
     }
 
     #[test]

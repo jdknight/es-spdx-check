@@ -8,9 +8,7 @@ use crate::defs::DEFAULT_TARGET_EXTENSIONS;
 use crate::defs::DEFAULT_TARGET_NAMES;
 use crate::defs::DEFAULT_WORKERS;
 use crate::util::Pattern;
-use crate::util::normalize_dirname;
-use crate::util::parse_exclude_pattern;
-use crate::util::parse_target_entry;
+use crate::util::parse_pattern;
 use std::collections::HashSet;
 use std::collections::VecDeque;
 use std::ffi::OsString;
@@ -145,12 +143,12 @@ impl EsSpdxOptions {
         }
     }
 
-    /// Update excludes.
+    /// Update patterns.
     ///
-    /// This call accepts a series of exclude patterns to update the managed
-    /// hash sets of paths to either add or remove currently configured
-    /// excludes used in consideration when walking directories.
-    pub fn update_excludes(
+    /// This call accepts a series of configuration patterns to update the
+    /// managed hash sets of paths to either add or remove currently configured
+    /// excludes.
+    pub fn update_patterns(
         &mut self,
         patterns: impl IntoIterator<Item = Pattern>,
     ) {
@@ -168,22 +166,6 @@ impl EsSpdxOptions {
                 Pattern::DirNameInclude(slug) => {
                     self.exclude_dirs_entire.remove(&slug);
                 }
-                _ => {}
-            }
-        }
-    }
-
-    /// Update targets.
-    ///
-    /// This call accepts a series of target entries to update the managed
-    /// hash sets of file extensions and file names used in consideration when
-    /// processed files found when walking directories.
-    pub fn update_targets(
-        &mut self,
-        targets: impl IntoIterator<Item = Pattern>,
-    ) {
-        for target in targets {
-            match target {
                 Pattern::ExtensionInclude(slug) => {
                     self.target_extensions.insert(slug);
                 }
@@ -196,18 +178,17 @@ impl EsSpdxOptions {
                 Pattern::NameExclude(slug) => {
                     self.target_names.remove(&slug);
                 }
-                _ => {}
             }
         }
     }
 }
 
-/// Compiles a list of ignore patterns from a provided file.
+/// Compiles a list of configuration patterns from a provided file.
 ///
 /// This call reads a file (i.e. ".esspdxignore") and compiles a list of
-/// exclude patterns defined in the file. It can then be used to update the
-/// internal exclude configuration state.
-pub fn compile_ignore_patterns(ignore_cfg: &Path) -> VecDeque<Pattern> {
+/// patterns defined in the file. It can then be used to update the internal
+/// configuration state.
+pub fn compile_patterns(ignore_cfg: &Path) -> VecDeque<Pattern> {
     let mut patterns = VecDeque::new();
 
     if let Ok(content) = std::fs::read_to_string(ignore_cfg) {
@@ -225,47 +206,13 @@ pub fn compile_ignore_patterns(ignore_cfg: &Path) -> VecDeque<Pattern> {
 
             // For each line, process/parse and either add or remove
             // excludes.
-            let os_line = OsString::from(line);
-            if let Some(pattern) =
-                normalize_dirname(os_line).and_then(parse_exclude_pattern)
-            {
+            if let Some(pattern) = parse_pattern(line) {
                 patterns.push_back(pattern);
             }
         }
     }
 
     patterns
-}
-
-/// Compiles a list of file targets to scan from a provided file.
-///
-/// This call reads a file (i.e. ".esspdxtargets") and compiles a list of
-/// file targets defined in the file. This includes file extensions and file
-/// names to be processed when updating internal targets to (not) check for.
-pub fn compile_file_targets(targets_cfg: &Path) -> VecDeque<Pattern> {
-    let mut targets = VecDeque::new();
-
-    if let Ok(content) = std::fs::read_to_string(targets_cfg) {
-        for line in content.lines() {
-            // Remove any comments in the file.
-            let line = match line.split_once('#') {
-                Some((left, _)) => left.trim(),
-                None => line.trim(),
-            };
-
-            // Ignore empty lines.
-            if line.is_empty() {
-                continue;
-            }
-
-            // For each line, attempt to exact a target entry from it.
-            if let Some(target) = parse_target_entry(line) {
-                targets.push_back(target);
-            }
-        }
-    }
-
-    targets
 }
 
 // ============================================================================
@@ -388,7 +335,7 @@ mod tests {
             target_to_rmv
         );
 
-        opts.update_excludes(vec![
+        opts.update_patterns(vec![
             Pattern::DirNameExclude(target_to_add.clone()),
             Pattern::DirNameInclude(target_to_rmv.clone()),
         ]);
@@ -456,7 +403,7 @@ mod tests {
     #[test]
     fn opts_exclude_dirs_prefix_update() {
         let mut opts = EsSpdxOptions::new();
-        opts.update_excludes(vec![Pattern::DirPrefixExclude(OsString::from(
+        opts.update_patterns(vec![Pattern::DirPrefixExclude(OsString::from(
             ".some-prefix",
         ))]);
 
@@ -525,7 +472,7 @@ mod tests {
             target
         );
 
-        opts.update_excludes(vec![Pattern::DirSuffixExclude(target.clone())]);
+        opts.update_patterns(vec![Pattern::DirSuffixExclude(target.clone())]);
 
         assert!(
             opts.exclude_dirs_suffix.contains(&target),
@@ -536,7 +483,7 @@ mod tests {
     }
 
     #[test]
-    fn opts_update_targets() {
+    fn opts_update_patterns() {
         let mut opts = EsSpdxOptions::new();
 
         let ext_to_add = OsString::from("some-custom-extension");
@@ -572,7 +519,7 @@ mod tests {
             name_to_add
         );
 
-        opts.update_targets(vec![
+        opts.update_patterns(vec![
             Pattern::ExtensionInclude(ext_to_add.clone()),
             Pattern::ExtensionExclude(ext_to_rmv.clone()),
             Pattern::NameInclude(name_to_add.clone()),
@@ -609,11 +556,11 @@ mod tests {
     }
 
     #[test]
-    fn compile_ignore_patterns_check() {
+    fn compile_patterns_check() {
         let mut path = PathBuf::from(env!("CARGO_MANIFEST_DIR"));
-        path.push("tests/assets/sample-ignore-patterns.txt");
+        path.push("tests/assets/sample-configuration.txt");
 
-        let patterns = compile_ignore_patterns(path.as_path());
+        let patterns = compile_patterns(path.as_path());
         assert_eq!(
             patterns,
             vec![
@@ -622,19 +569,6 @@ mod tests {
                 Pattern::DirPrefixExclude(OsString::from(".prefixed-dir")),
                 Pattern::DirSuffixExclude(OsString::from(".suffixed-dir")),
                 Pattern::DirNameInclude(OsString::from("scan-this-directory")),
-            ]
-        );
-    }
-
-    #[test]
-    fn compile_file_targets_check() {
-        let mut path = PathBuf::from(env!("CARGO_MANIFEST_DIR"));
-        path.push("tests/assets/sample-file-targets.txt");
-
-        let targets = compile_file_targets(path.as_path());
-        assert_eq!(
-            targets,
-            vec![
                 Pattern::ExtensionInclude(OsString::from("awesome.extension")),
                 Pattern::ExtensionInclude(OsString::from("xyz")),
                 Pattern::ExtensionExclude(OsString::from("another-extension")),

@@ -17,16 +17,13 @@ use crate::defs::DEFAULT_TARGET_NAMES;
 use crate::defs::DEFAULT_WORKERS;
 use crate::defs::ESSPDX_IGNORE_FILENAME;
 use crate::defs::ESSPDX_PKG_NAME;
-use crate::defs::ESSPDX_TARGETS_FILENAME;
 use crate::defs::ESSPDX_VERSION;
 use crate::engine::EsSpdxCheck;
 use crate::options::EsSpdxOptions;
-use crate::options::compile_file_targets;
-use crate::options::compile_ignore_patterns;
+use crate::options::compile_patterns;
 use crate::spdx::SPDX_LICENSE_VERSION;
 use crate::util::format_path as POSIX;
-use crate::util::normalize_dirname;
-use crate::util::parse_exclude_pattern;
+use crate::util::parse_pattern;
 use std::collections::VecDeque;
 use std::env;
 use std::ffi::OsStr;
@@ -47,16 +44,10 @@ fn main() -> ExitCode {
     let mut cli_patterns_plus = VecDeque::new();
 
     // Holds a list of patterns provided from an ignore file.
-    let mut ignore_file_patterns = VecDeque::new();
-
-    // Holds a list of targets provided from a target file.
-    let mut target_entries = VecDeque::new();
+    let mut cfg_patterns = VecDeque::new();
 
     // Flag if operating in a mode where we output default ignore list.
     let mut gen_ignore = false;
-
-    // Flag if operating in a mode where we output default targets list.
-    let mut gen_targets = false;
 
     // Tracking the target directory we are processing.
     let mut target: Option<PathBuf> = None;
@@ -78,26 +69,19 @@ fn main() -> ExitCode {
                     std::process::exit(2);
                 });
 
-                if let Some(pattern) =
-                    normalize_dirname(val).and_then(parse_exclude_pattern)
-                {
+                if let Some(pattern) = val.to_str().and_then(parse_pattern) {
                     cli_patterns_plus.push_back(pattern);
                 }
             }
             Some(s) if s.starts_with("--exclude=") => {
                 let val = OsString::from(&s["--exclude=".len()..]);
 
-                if let Some(pattern) =
-                    normalize_dirname(val).and_then(parse_exclude_pattern)
-                {
+                if let Some(pattern) = val.to_str().and_then(parse_pattern) {
                     cli_patterns_plus.push_back(pattern);
                 }
             }
             Some("--generate-ignore") => {
                 gen_ignore = true;
-            }
-            Some("--generate-targets") => {
-                gen_targets = true;
             }
             Some("--help" | "-h") => {
                 print_help();
@@ -112,18 +96,14 @@ fn main() -> ExitCode {
                     std::process::exit(2);
                 });
 
-                if let Some(pattern) =
-                    normalize_dirname(val).and_then(parse_exclude_pattern)
-                {
+                if let Some(pattern) = val.to_str().and_then(parse_pattern) {
                     cli_patterns_drop.push_back(pattern);
                 }
             }
             Some(s) if s.starts_with("--include=") => {
                 let val = OsString::from(&s["--include=".len()..]);
 
-                if let Some(pattern) =
-                    normalize_dirname(val).and_then(parse_exclude_pattern)
-                {
+                if let Some(pattern) = val.to_str().and_then(parse_pattern) {
                     cli_patterns_drop.push_back(pattern);
                 }
             }
@@ -178,37 +158,27 @@ fn main() -> ExitCode {
     if gen_ignore {
         let mut sorted: Vec<String> = DEFAULT_EXCLUDE_DIR_ENTIRE_LIST
             .iter()
-            .map(|&s| s.to_owned())
+            .map(|s| format!("{s}/"))
             .chain(
                 DEFAULT_EXCLUDE_DIR_PREFIX_LIST
                     .iter()
-                    .map(|s| format!("{s}*")),
+                    .map(|s| format!("{s}*/")),
             )
             .chain(
                 DEFAULT_EXCLUDE_DIR_SUFFIX_LIST
                     .iter()
-                    .map(|s| format!("*{s}")),
+                    .map(|s| format!("*{s}/")),
             )
             .collect();
+
         sorted.sort_unstable();
 
-        for name in &sorted {
-            println!("{name}");
-        }
-
-        return ExitCode::SUCCESS;
-    }
-
-    // If asked to generate an default/complete target list, cycle through the
-    // default options and write each entry to the standard output stream
-    // (which users can pipe to a file).
-    if gen_targets {
-        let mut sorted: Vec<String> = DEFAULT_TARGET_NAMES
-            .iter()
-            .map(|&s| s.to_owned())
-            .chain(DEFAULT_TARGET_EXTENSIONS.iter().map(|s| format!(".{s}")))
-            .collect();
-        sorted.sort_unstable();
+        sorted.extend(
+            DEFAULT_TARGET_EXTENSIONS
+                .iter()
+                .map(|s| format!("!.{s}"))
+                .chain(DEFAULT_TARGET_NAMES.iter().map(|s| format!("!{s}"))),
+        );
 
         for name in &sorted {
             println!("{name}");
@@ -230,21 +200,11 @@ fn main() -> ExitCode {
     let ignore_cfg = target.join(ESSPDX_IGNORE_FILENAME);
     if ignore_cfg.is_file() {
         verbose!("detected ignore file: {}", POSIX(&ignore_cfg));
-        ignore_file_patterns = compile_ignore_patterns(&ignore_cfg);
+        cfg_patterns = compile_patterns(&ignore_cfg);
     }
 
-    // Load targets configuration (if any).
-    let target_cfg = target.join(ESSPDX_TARGETS_FILENAME);
-    if target_cfg.is_file() {
-        verbose!("detected targets file: {}", POSIX(&target_cfg));
-        target_entries = compile_file_targets(&target_cfg);
-    }
-
-    // Update exclude entries based on the ignore file configuration.
-    opts.update_excludes(ignore_file_patterns);
-
-    // Update target entries based on the target configuration.
-    opts.update_targets(target_entries);
+    // Update pattern entries based on the ignore file configuration.
+    opts.update_patterns(cfg_patterns);
 
     // Update options to add or remove certain exclude configurations
     // overridden on the command line.
@@ -312,7 +272,6 @@ Arguments:
 Options:
   --exclude, -e <dir>   Exclude directories from the scan
   --generate-ignore     Generating the default ".esspdxignore" configuration
-  --generate-targets    Generating the default ".esspdxtargets" configuration
   --help, -h            Print help
   --include, -i <dir>   Re-include filtered directories to be scanned
   --verbose, -v         Enable verbose prints
