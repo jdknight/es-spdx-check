@@ -142,10 +142,14 @@ impl EsSpdxCheck {
 
         // Ensure directory name is in lowercase.
         let mut stack_buf = [0u8; MAX_PATH_LEN];
-        let dst = &mut stack_buf[..name.len()];
-        dst.copy_from_slice(name);
-        dst.make_ascii_lowercase();
-        let lower_name: &[u8] = dst;
+        let lower_name: &[u8] = if name.len() <= MAX_PATH_LEN {
+            let dst = &mut stack_buf[..name.len()];
+            dst.copy_from_slice(name);
+            dst.make_ascii_lowercase();
+            dst
+        } else {
+            name
+        };
 
         // Ignore directory if this is a perfect match on our directory
         // exclude list.
@@ -191,24 +195,29 @@ impl EsSpdxCheck {
 
         // Ensure directory name is in lowercase.
         let mut stack_buf = [0u8; MAX_PATH_LEN];
-        let dst = &mut stack_buf[..name.len()];
-        dst.copy_from_slice(name);
-        dst.make_ascii_lowercase();
-        let lower_name: &OsStr =
-            unsafe { OsStr::from_encoded_bytes_unchecked(dst) };
+        let lower_name: &[u8] = if name.len() <= MAX_PATH_LEN {
+            let dst = &mut stack_buf[..name.len()];
+            dst.copy_from_slice(name);
+            dst.make_ascii_lowercase();
+            dst
+        } else {
+            name
+        };
+        let lower_os =
+            unsafe { OsStr::from_encoded_bytes_unchecked(lower_name) };
 
         // Ignore file name if this is a perfect match on our name exclude list.
-        if self.opts.exclude_names.contains(lower_name) {
+        if self.opts.exclude_names.contains(lower_os) {
             return false;
         }
 
         // Check if we have a match for this entry for any registered
         // extension.
         #[allow(clippy::collapsible_if)]
-        if let Some(idx) = dst.iter().rposition(|&b| b == b'.') {
+        if let Some(idx) = lower_name.iter().rposition(|&b| b == b'.') {
             if idx > 0 {
                 let lower_ext = unsafe {
-                    OsStr::from_encoded_bytes_unchecked(&dst[idx + 1..])
+                    OsStr::from_encoded_bytes_unchecked(&lower_name[idx + 1..])
                 };
 
                 if self.opts.target_extensions.contains(lower_ext) {
@@ -218,7 +227,7 @@ impl EsSpdxCheck {
         }
 
         // Use file name if this is a perfect match on our name include list.
-        self.opts.target_names.contains(lower_name)
+        self.opts.target_names.contains(lower_os)
     }
 }
 
