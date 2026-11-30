@@ -60,7 +60,7 @@ pub fn parse_pattern<S: AsRef<OsStr>>(entry: S) -> Option<Pattern> {
     offset += usize::from(is_extension);
 
     // Narrow down the value to exclude any pattern type hints.
-    let inner = data.get(offset..data.len().saturating_sub(tail_offset))?;
+    let inner = &data[offset..data.len().saturating_sub(tail_offset)];
 
     // Look for the first position that is not an asterisk. If we have not
     // found a start, this will stop and return `None`.
