@@ -1,4 +1,4 @@
-## Development
+## 2026-11-30
 
 - Added C++ template extensions to default scan list
 - Drop `.esspdxtargets` usage and manage everything in `.esspdxignore`

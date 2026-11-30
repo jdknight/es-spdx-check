@@ -4,7 +4,7 @@
 [package]
 name = "es-spdx-check"
 description = "Utility to scan source files for valid SPDX license expressions."
-version = "0.2.0-dev0"
+version = "0.2.0"
 edition = "2024"
 license = "BSD-2-Clause"
 repository = "https://github.com/jdknight/es-spdx-check"
