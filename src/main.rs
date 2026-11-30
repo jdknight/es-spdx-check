@@ -26,15 +26,33 @@ use crate::spdx::SPDX_LICENSE_VERSION;
 use crate::util::format_path as POSIX;
 use crate::util::parse_pattern;
 use std::collections::VecDeque;
-use std::env;
 use std::ffi::OsStr;
 use std::ffi::OsString;
 use std::num::NonZeroUsize;
+use std::ops::ControlFlow;
 use std::path::PathBuf;
 use std::process::ExitCode;
 
 /// Mainline for this utility.
 fn main() -> ExitCode {
+    let (ctx, target) = match setup(std::env::args_os()) {
+        ControlFlow::Continue(rv) => rv,
+        ControlFlow::Break(code) => return code,
+    };
+
+    if ctx.run(target) {
+        eprintln!("all checks passed!");
+        ExitCode::SUCCESS
+    } else {
+        ExitCode::FAILURE
+    }
+}
+
+/// Setup options to be used by this utility. If an error has occurred when
+/// attempting to setup, a recommended exit code will be provided.
+fn setup<I: IntoIterator<Item = OsString>>(
+    args: I,
+) -> ControlFlow<ExitCode, (EsSpdxCheck, PathBuf)> {
     // Build the initial options to prepare.
     let mut opts = EsSpdxOptions::new();
 
@@ -60,28 +78,34 @@ fn main() -> ExitCode {
     let mut workers: Option<NonZeroUsize> = None;
 
     // Argument processing.
-    let mut args = env::args_os().skip(1);
+    let mut args = args.into_iter().skip(1);
     while let Some(arg) = args.next() {
         match arg.to_str() {
-            Some("--exclude" | "-e") => {
-                let val = args.next().unwrap_or_else(|| {
-                    eprintln!(
-                        "Option '{}' requires a directory name.",
-                        arg.to_string_lossy()
-                    );
+            Some(s)
+                if s == "--exclude"
+                    || s == "-e"
+                    || s.starts_with("--exclude=") =>
+            {
+                let val = if let Some(rest) = s.strip_prefix("--exclude=") {
+                    OsString::from(rest)
+                } else {
+                    let Some(next_val) = args.next() else {
+                        eprintln!("Exclude option requires a path.");
+                        return ControlFlow::Break(ExitCode::from(2));
+                    };
+                    next_val
+                };
 
-                    std::process::exit(2);
-                });
-
-                if let Some(pattern) = val.to_str().and_then(parse_pattern) {
-                    cli_patterns_plus.push_back(pattern);
+                if val.is_empty() {
+                    eprintln!("Exclude option requires a path.");
+                    return ControlFlow::Break(ExitCode::from(2));
                 }
-            }
-            Some(s) if s.starts_with("--exclude=") => {
-                let val = OsString::from(&s["--exclude=".len()..]);
 
                 if let Some(pattern) = val.to_str().and_then(parse_pattern) {
                     cli_patterns_plus.push_back(pattern);
+                } else {
+                    eprintln!("Exclude option requires a valid path.");
+                    return ControlFlow::Break(ExitCode::from(2));
                 }
             }
             Some("--generate-ignore") => {
@@ -89,26 +113,33 @@ fn main() -> ExitCode {
             }
             Some("--help" | "-h") => {
                 print_help();
-                return ExitCode::SUCCESS;
+                return ControlFlow::Break(ExitCode::SUCCESS);
             }
-            Some("--include" | "-i") => {
-                let val = args.next().unwrap_or_else(|| {
-                    eprintln!(
-                        "Option '{}' requires a directory name.",
-                        arg.to_string_lossy()
-                    );
-                    std::process::exit(2);
-                });
+            Some(s)
+                if s == "--include"
+                    || s == "-i"
+                    || s.starts_with("--include=") =>
+            {
+                let val = if let Some(rest) = s.strip_prefix("--include=") {
+                    OsString::from(rest)
+                } else {
+                    let Some(next_val) = args.next() else {
+                        eprintln!("Include option requires a path.");
+                        return ControlFlow::Break(ExitCode::from(2));
+                    };
+                    next_val
+                };
 
-                if let Some(pattern) = val.to_str().and_then(parse_pattern) {
-                    cli_patterns_drop.push_back(pattern);
+                if val.is_empty() {
+                    eprintln!("Include option requires a path.");
+                    return ControlFlow::Break(ExitCode::from(2));
                 }
-            }
-            Some(s) if s.starts_with("--include=") => {
-                let val = OsString::from(&s["--include=".len()..]);
 
                 if let Some(pattern) = val.to_str().and_then(parse_pattern) {
                     cli_patterns_drop.push_back(pattern);
+                } else {
+                    eprintln!("Include option requires a valid path.");
+                    return ControlFlow::Break(ExitCode::from(2));
                 }
             }
             Some("--show-configuration") => {
@@ -122,29 +153,35 @@ fn main() -> ExitCode {
                     "{} {} (spdx {})",
                     ESSPDX_PKG_NAME, ESSPDX_VERSION, SPDX_LICENSE_VERSION,
                 );
-                return ExitCode::SUCCESS;
+                return ControlFlow::Break(ExitCode::SUCCESS);
             }
             Some("--workers" | "-w") => {
-                let val = args.next().unwrap_or_else(|| {
+                let Some(val) = args.next() else {
                     eprintln!(
                         "Option '{}' requires a positive integer.",
                         arg.to_string_lossy()
                     );
-                    std::process::exit(2);
-                });
-                workers =
-                    Some(parse_positive_usize(&val, &arg.to_string_lossy()));
+                    return ControlFlow::Break(ExitCode::from(2));
+                };
+
+                let Ok(n) = parse_positive_usize(val, &arg.to_string_lossy())
+                else {
+                    return ControlFlow::Break(ExitCode::from(2));
+                };
+                workers = Some(n);
             }
             Some(s) if s.starts_with("--workers=") => {
-                let raw = &s["--workers=".len()..];
-                workers =
-                    Some(parse_positive_usize(OsStr::new(raw), "--workers"));
+                let val = &s["--workers=".len()..];
+                let Ok(n) = parse_positive_usize(val, "--workers") else {
+                    return ControlFlow::Break(ExitCode::from(2));
+                };
+                workers = Some(n);
             }
             Some(s) if s.starts_with('-') => {
                 eprintln!(
                     "Unknown option: {s}\nTry '--help' for more information."
                 );
-                std::process::exit(2);
+                return ControlFlow::Break(ExitCode::from(2));
             }
             _ => {
                 if target.is_some() {
@@ -152,7 +189,7 @@ fn main() -> ExitCode {
                         "Unexpected extra argument: {}",
                         arg.to_string_lossy()
                     );
-                    std::process::exit(2);
+                    return ControlFlow::Break(ExitCode::from(2));
                 }
                 target = Some(PathBuf::from(arg));
             }
@@ -194,7 +231,7 @@ fn main() -> ExitCode {
             println!("{name}");
         }
 
-        return ExitCode::SUCCESS;
+        return ControlFlow::Break(ExitCode::SUCCESS);
     }
 
     // Determine the target directory to process. If one was not provided, this
@@ -203,7 +240,7 @@ fn main() -> ExitCode {
 
     if !target.is_dir() {
         eprintln!("target directory does not exist: {}", POSIX(target));
-        std::process::exit(2);
+        return ControlFlow::Break(ExitCode::from(2));
     }
 
     // Load ignore configuration (if any).
@@ -230,7 +267,7 @@ fn main() -> ExitCode {
     // has been setup.
     if show_cfg {
         opts.output();
-        return ExitCode::SUCCESS;
+        return ControlFlow::Break(ExitCode::SUCCESS);
     }
 
     // Additional verbose prints.
@@ -242,16 +279,8 @@ fn main() -> ExitCode {
         };
     }
 
-    // Prepare and run the check utility.
-    let ctx = EsSpdxCheck { opts };
-
-    if ctx.run(target) {
-        eprintln!("all checks passed!");
-
-        std::process::ExitCode::SUCCESS
-    } else {
-        std::process::ExitCode::FAILURE
-    }
+    // Return the prepare options.
+    ControlFlow::Continue((EsSpdxCheck { opts }, target))
 }
 
 /// Parse a positive integer from an argument.
@@ -260,18 +289,22 @@ fn main() -> ExitCode {
 /// integer value from a string.
 ///
 /// ```
-/// let int_value = parse_positive_usize(&val, &arg.to_string_lossy());
+/// let int_value = parse_positive_usize(val, &arg.to_string_lossy());
 /// ```
-fn parse_positive_usize(val: &OsStr, flag: &str) -> NonZeroUsize {
-    val.to_str()
+fn parse_positive_usize<S: AsRef<OsStr>>(
+    val: S,
+    flag: &str,
+) -> Result<NonZeroUsize, ExitCode> {
+    val.as_ref()
+        .to_str()
         .and_then(|s| s.parse::<NonZeroUsize>().ok())
-        .unwrap_or_else(|| {
+        .ok_or_else(|| {
             eprintln!(
                 "Option '{}' requires a positive integer (got '{}').",
                 flag,
-                val.to_string_lossy()
+                val.as_ref().to_string_lossy()
             );
-            std::process::exit(2);
+            ExitCode::from(2)
         })
 }
 
@@ -299,4 +332,381 @@ Options:
         )
         .trim()
     );
+}
+
+// ============================================================================
+// Tests
+// ============================================================================
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn args(items: &[&str]) -> Vec<OsString> {
+        items.iter().map(OsString::from).collect()
+    }
+
+    #[test]
+    fn setup_exclude() {
+        let res = setup(args(&["", "--generate-ignore"]));
+        assert!(res.is_break());
+        let code = res.break_value().unwrap();
+        assert_eq!(code, ExitCode::SUCCESS);
+    }
+
+    #[test]
+    fn setup_exclude_invalid_empty_long_equal() {
+        let res = setup(args(&["", "--exclude="]));
+        assert!(res.is_break());
+        let code = res.break_value().unwrap();
+        assert_eq!(code, ExitCode::from(2));
+    }
+
+    #[test]
+    fn setup_exclude_invalid_empty_long_space() {
+        let res = setup(args(&["", "--exclude", ""]));
+        assert!(res.is_break());
+        let code = res.break_value().unwrap();
+        assert_eq!(code, ExitCode::from(2));
+    }
+
+    #[test]
+    fn setup_exclude_invalid_empty_short() {
+        let res = setup(args(&["", "-e", ""]));
+        assert!(res.is_break());
+        let code = res.break_value().unwrap();
+        assert_eq!(code, ExitCode::from(2));
+    }
+    
+    #[test]
+    fn setup_exclude_invalid_missing_long_space() {
+        let res = setup(args(&["", "--exclude"]));
+        assert!(res.is_break());
+        let code = res.break_value().unwrap();
+        assert_eq!(code, ExitCode::from(2));
+    }
+
+    #[test]
+    fn setup_exclude_invalid_missing_short() {
+        let res = setup(args(&["", "-e"]));
+        assert!(res.is_break());
+        let code = res.break_value().unwrap();
+        assert_eq!(code, ExitCode::from(2));
+    }
+
+    #[test]
+    fn setup_exclude_invalid_value_long_equal() {
+        let res = setup(args(&["", "--exclude=*"]));
+        assert!(res.is_break());
+        let code = res.break_value().unwrap();
+        assert_eq!(code, ExitCode::from(2));
+    }
+
+    #[test]
+    fn setup_exclude_invalid_value_long_space() {
+        let res = setup(args(&["", "--exclude", "*"]));
+        assert!(res.is_break());
+        let code = res.break_value().unwrap();
+        assert_eq!(code, ExitCode::from(2));
+    }
+
+    #[test]
+    fn setup_exclude_invalid_value_short() {
+        let res = setup(args(&["", "-e", "*"]));
+        assert!(res.is_break());
+        let code = res.break_value().unwrap();
+        assert_eq!(code, ExitCode::from(2));
+    }
+
+    #[test]
+    fn setup_exclude_valid_long_equal() {
+        let res = setup(args(&["", "--exclude=src1/"]));
+        assert!(res.is_continue());
+        let (ctx, _) = res.continue_value().unwrap();
+        assert!(
+            ctx.opts.exclude_dirs_entire.contains(OsStr::new("src1")),
+            "exclude_dirs_entire was: {:?}",
+            ctx.opts.exclude_dirs_entire
+        );
+    }
+
+    #[test]
+    fn setup_exclude_valid_long_space() {
+        let res = setup(args(&["", "--exclude", "src2/"]));
+        assert!(res.is_continue());
+        let (ctx, _) = res.continue_value().unwrap();
+        assert!(
+            ctx.opts.exclude_dirs_entire.contains(OsStr::new("src2")),
+            "exclude_dirs_entire was: {:?}",
+            ctx.opts.exclude_dirs_entire
+        );
+    }
+
+    #[test]
+    fn setup_exclude_valid_short() {
+        let res = setup(args(&["", "-e", "src3/"]));
+        assert!(res.is_continue());
+        let (ctx, _) = res.continue_value().unwrap();
+        assert!(
+            ctx.opts.exclude_dirs_entire.contains(OsStr::new("src3")),
+            "exclude_dirs_entire was: {:?}",
+            ctx.opts.exclude_dirs_entire
+        );
+    }
+
+    #[test]
+    fn setup_extra_argument_option() {
+        let res = setup(args(&["", "-"]));
+        assert!(res.is_break());
+        let code = res.break_value().unwrap();
+        assert_eq!(code, ExitCode::from(2));
+    }
+
+    #[test]
+    fn setup_extra_argument_positional() {
+        let res = setup(args(&["", "mock-dir", "unknown-positional"]));
+        assert!(res.is_break());
+        let code = res.break_value().unwrap();
+        assert_eq!(code, ExitCode::from(2));
+    }
+
+    #[test]
+    fn setup_generate_ignore() {
+        let res = setup(args(&["", "--generate-ignore"]));
+        assert!(res.is_break());
+        let code = res.break_value().unwrap();
+        assert_eq!(code, ExitCode::SUCCESS);
+    }
+
+    #[test]
+    fn setup_help() {
+        let res = setup(args(&["", "--help"]));
+        assert!(res.is_break());
+        let code = res.break_value().unwrap();
+        assert_eq!(code, ExitCode::SUCCESS);
+    }
+
+    #[test]
+    fn setup_include_invalid_empty_long_equal() {
+        let res = setup(args(&["", "--include="]));
+        assert!(res.is_break());
+        let code = res.break_value().unwrap();
+        assert_eq!(code, ExitCode::from(2));
+    }
+
+    #[test]
+    fn setup_include_invalid_empty_long_space() {
+        let res = setup(args(&["", "--include", ""]));
+        assert!(res.is_break());
+        let code = res.break_value().unwrap();
+        assert_eq!(code, ExitCode::from(2));
+    }
+
+    #[test]
+    fn setup_include_invalid_empty_short() {
+        let res = setup(args(&["", "-i", ""]));
+        assert!(res.is_break());
+        let code = res.break_value().unwrap();
+        assert_eq!(code, ExitCode::from(2));
+    }
+
+    #[test]
+    fn setup_include_invalid_missing_long_space() {
+        let res = setup(args(&["", "--include"]));
+        assert!(res.is_break());
+        let code = res.break_value().unwrap();
+        assert_eq!(code, ExitCode::from(2));
+    }
+
+    #[test]
+    fn setup_include_invalid_missing_short() {
+        let res = setup(args(&["", "-i"]));
+        assert!(res.is_break());
+        let code = res.break_value().unwrap();
+        assert_eq!(code, ExitCode::from(2));
+    }
+
+    #[test]
+    fn setup_include_invalid_value_long_equal() {
+        let res = setup(args(&["", "--include=*"]));
+        assert!(res.is_break());
+        let code = res.break_value().unwrap();
+        assert_eq!(code, ExitCode::from(2));
+    }
+
+    #[test]
+    fn setup_include_invalid_value_long_space() {
+        let res = setup(args(&["", "--include", "*"]));
+        assert!(res.is_break());
+        let code = res.break_value().unwrap();
+        assert_eq!(code, ExitCode::from(2));
+    }
+
+    #[test]
+    fn setup_include_invalid_value_short() {
+        let res = setup(args(&["", "-i", "*"]));
+        assert!(res.is_break());
+        let code = res.break_value().unwrap();
+        assert_eq!(code, ExitCode::from(2));
+    }
+
+    #[test]
+    fn setup_include_valid_long_equal() {
+        let res = setup(args(&["", "--include=.git/"]));
+        assert!(res.is_continue());
+        let (ctx, _) = res.continue_value().unwrap();
+        assert!(
+            !ctx.opts.exclude_dirs_entire.contains(OsStr::new(".git")),
+            "exclude_dirs_entire was: {:?}",
+            ctx.opts.exclude_dirs_entire
+        );
+    }
+
+    #[test]
+    fn setup_include_valid_long_space() {
+        let res = setup(args(&["", "--include", ".hg/"]));
+        assert!(res.is_continue());
+        let (ctx, _) = res.continue_value().unwrap();
+        assert!(
+            !ctx.opts.exclude_dirs_entire.contains(OsStr::new(".hg")),
+            "exclude_dirs_entire was: {:?}",
+            ctx.opts.exclude_dirs_entire
+        );
+    }
+
+    #[test]
+    fn setup_include_valid_short() {
+        let res = setup(args(&["", "-i", ".svn/"]));
+        assert!(res.is_continue());
+        let (ctx, _) = res.continue_value().unwrap();
+        assert!(
+            !ctx.opts.exclude_dirs_entire.contains(OsStr::new(".svn")),
+            "exclude_dirs_entire was: {:?}",
+            ctx.opts.exclude_dirs_entire
+        );
+    }
+
+    #[test]
+    fn setup_root_directory_invalid() {
+        let res = setup(args(&["", "this-directory-does-not-exist"]));
+        assert!(res.is_break());
+        let code = res.break_value().unwrap();
+        assert_eq!(code, ExitCode::from(2));
+    }
+
+    #[test]
+    fn setup_root_directory_valid() {
+        let res = setup(args(&["", "src"]));
+        assert!(res.is_continue());
+        let (_, root) = res.continue_value().unwrap();
+        assert_eq!(root, PathBuf::from("src"));
+    }
+
+    #[test]
+    fn setup_show_configuration() {
+        let res = setup(args(&["", "--show-configuration"]));
+        assert!(res.is_break());
+        let code = res.break_value().unwrap();
+        assert_eq!(code, ExitCode::SUCCESS);
+    }
+
+    #[test]
+    fn setup_version() {
+        let res = setup(args(&["", "--version"]));
+        assert!(res.is_break());
+        let code = res.break_value().unwrap();
+        assert_eq!(code, ExitCode::SUCCESS);
+    }
+
+    #[test]
+    fn setup_workers_invalid_missing_short() {
+        let res = setup(args(&["", "-w"]));
+        assert!(res.is_break());
+        let code = res.break_value().unwrap();
+        assert_eq!(code, ExitCode::from(2));
+    }
+
+    #[test]
+    fn setup_workers_invalid_missing_long_equal() {
+        let res = setup(args(&["", "--workers="]));
+        assert!(res.is_break());
+        let code = res.break_value().unwrap();
+        assert_eq!(code, ExitCode::from(2));
+    }
+
+    #[test]
+    fn setup_workers_invalid_missing_long_space() {
+        let res = setup(args(&["", "--workers"]));
+        assert!(res.is_break());
+        let code = res.break_value().unwrap();
+        assert_eq!(code, ExitCode::from(2));
+    }
+
+    #[test]
+    fn setup_workers_invalid_value_short() {
+        let res = setup(args(&["", "-w", "invalid"]));
+        assert!(res.is_break());
+        let code = res.break_value().unwrap();
+        assert_eq!(code, ExitCode::from(2));
+    }
+
+    #[test]
+    fn setup_workers_invalid_value_long_equal() {
+        let res = setup(args(&["", "--workers=invalid"]));
+        assert!(res.is_break());
+        let code = res.break_value().unwrap();
+        assert_eq!(code, ExitCode::from(2));
+    }
+
+    #[test]
+    fn setup_workers_invalid_value_long_space() {
+        let res = setup(args(&["", "--workers", "invalid"]));
+        assert!(res.is_break());
+        let code = res.break_value().unwrap();
+        assert_eq!(code, ExitCode::from(2));
+    }
+
+    #[test]
+    fn setup_workers_valid_long_equal() {
+        let res = setup(args(&["", "--workers=997"]));
+        assert!(res.is_continue());
+        let (ctx, _) = res.continue_value().unwrap();
+        assert_eq!(ctx.opts.workers, NonZeroUsize::new(997).unwrap());
+    }
+
+    #[test]
+    fn setup_workers_valid_long_space() {
+        let res = setup(args(&["", "--workers", "998"]));
+        assert!(res.is_continue());
+        let (ctx, _) = res.continue_value().unwrap();
+        assert_eq!(ctx.opts.workers, NonZeroUsize::new(998).unwrap());
+    }
+
+    #[test]
+    fn setup_workers_valid_short() {
+        let res = setup(args(&["", "-w", "999"]));
+        assert!(res.is_continue());
+        let (ctx, _) = res.continue_value().unwrap();
+        assert_eq!(ctx.opts.workers, NonZeroUsize::new(999).unwrap());
+    }
+
+    #[test]
+    fn parse_positive_usize_invalid_str() {
+        let res = parse_positive_usize(OsStr::new("invalid"), "");
+        assert!(res.is_err());
+    }
+
+    #[test]
+    fn parse_positive_usize_invalid_zero() {
+        let res = parse_positive_usize(OsStr::new("0"), "");
+        assert!(res.is_err());
+    }
+
+    #[test]
+    fn parse_positive_usize_valid() {
+        assert_eq!(
+            parse_positive_usize(OsStr::new("1"), "").ok(),
+            NonZeroUsize::new(1)
+        );
+    }
 }
