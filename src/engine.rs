@@ -243,3 +243,177 @@ fn entry_file_name(entry: &std::fs::DirEntry) -> Cow<'_, std::ffi::OsStr> {
     #[allow(unreachable_code)]
     Cow::Owned(entry.file_name())
 }
+
+// ============================================================================
+// Tests
+// ============================================================================
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn run_example_invalid_01_default_fail() {
+        let manifest_dir = PathBuf::from(env!("CARGO_MANIFEST_DIR"));
+        let assets_dir = manifest_dir.join("tests/assets");
+        let example_dir = assets_dir.join("test-root-example-invalid-01");
+
+        let opts = EsSpdxOptions::new();
+        let ctx = EsSpdxCheck { opts };
+
+        let success = ctx.run(example_dir);
+        assert!(!success);
+    }
+
+    #[test]
+    fn run_example_invalid_01_exclude_pass() {
+        let manifest_dir = PathBuf::from(env!("CARGO_MANIFEST_DIR"));
+        let assets_dir = manifest_dir.join("tests/assets");
+        let example_dir = assets_dir.join("test-root-example-invalid-01");
+
+        let mut opts = EsSpdxOptions::new();
+        opts.exclude_names.insert("test.c".into());
+        let ctx = EsSpdxCheck { opts };
+
+        let success = ctx.run(example_dir);
+        assert!(success);
+    }
+
+    #[test]
+    fn run_example_invalid_02_default_fail() {
+        let manifest_dir = PathBuf::from(env!("CARGO_MANIFEST_DIR"));
+        let assets_dir = manifest_dir.join("tests/assets");
+        let example_dir = assets_dir.join("test-root-example-invalid-02");
+
+        let opts = EsSpdxOptions::new();
+        let ctx = EsSpdxCheck { opts };
+
+        let success = ctx.run(example_dir);
+        assert!(!success);
+    }
+
+    #[test]
+    fn run_example_invalid_02_exclude_entire_pass() {
+        let manifest_dir = PathBuf::from(env!("CARGO_MANIFEST_DIR"));
+        let assets_dir = manifest_dir.join("tests/assets");
+        let example_dir = assets_dir.join("test-root-example-invalid-02");
+
+        let mut opts = EsSpdxOptions::new();
+        opts.exclude_dirs_entire
+            .insert("prefix-subdir-suffix".into());
+        let ctx = EsSpdxCheck { opts };
+
+        let success = ctx.run(example_dir);
+        assert!(success);
+    }
+
+    #[test]
+    fn run_example_invalid_02_prefix_entire_pass() {
+        let manifest_dir = PathBuf::from(env!("CARGO_MANIFEST_DIR"));
+        let assets_dir = manifest_dir.join("tests/assets");
+        let example_dir = assets_dir.join("test-root-example-invalid-02");
+
+        let mut opts = EsSpdxOptions::new();
+        opts.exclude_dirs_prefix.insert("prefix-".into());
+        let ctx = EsSpdxCheck { opts };
+
+        let success = ctx.run(example_dir);
+        assert!(success);
+    }
+
+    #[test]
+    fn run_example_invalid_02_suffix_entire_pass() {
+        let manifest_dir = PathBuf::from(env!("CARGO_MANIFEST_DIR"));
+        let assets_dir = manifest_dir.join("tests/assets");
+        let example_dir = assets_dir.join("test-root-example-invalid-02");
+
+        let mut opts = EsSpdxOptions::new();
+        opts.exclude_dirs_suffix.insert("-suffix".into());
+        let ctx = EsSpdxCheck { opts };
+
+        let success = ctx.run(example_dir);
+        assert!(success);
+    }
+
+    #[test]
+    fn run_example_valid_01_default_pass() {
+        let manifest_dir = PathBuf::from(env!("CARGO_MANIFEST_DIR"));
+        let assets_dir = manifest_dir.join("tests/assets");
+        let example_dir = assets_dir.join("test-root-example-valid-01");
+
+        let opts = EsSpdxOptions::new();
+        let ctx = EsSpdxCheck { opts };
+
+        let success = ctx.run(example_dir);
+        assert!(success);
+    }
+
+    #[test]
+    fn run_example_valid_01_exclude_entire_fail() {
+        let manifest_dir = PathBuf::from(env!("CARGO_MANIFEST_DIR"));
+        let assets_dir = manifest_dir.join("tests/assets");
+        let example_dir = assets_dir.join("test-root-example-valid-01");
+
+        let mut opts = EsSpdxOptions::new();
+        opts.exclude_dirs_entire.remove(OsStr::new("obj"));
+        let ctx = EsSpdxCheck { opts };
+
+        let success = ctx.run(example_dir);
+        assert!(!success);
+    }
+
+    #[test]
+    fn run_example_valid_02_default_pass() {
+        let manifest_dir = PathBuf::from(env!("CARGO_MANIFEST_DIR"));
+        let assets_dir = manifest_dir.join("tests/assets");
+        let example_dir = assets_dir.join("test-root-example-valid-02");
+
+        let opts = EsSpdxOptions::new();
+        let ctx = EsSpdxCheck { opts };
+
+        let success = ctx.run(example_dir);
+        assert!(success);
+    }
+
+    #[test]
+    fn run_example_valid_02_exclude_prefix_fail() {
+        let manifest_dir = PathBuf::from(env!("CARGO_MANIFEST_DIR"));
+        let assets_dir = manifest_dir.join("tests/assets");
+        let example_dir = assets_dir.join("test-root-example-valid-02");
+
+        let mut opts = EsSpdxOptions::new();
+        opts.exclude_dirs_prefix
+            .remove(OsStr::new(".aider.tags.cache."));
+        let ctx = EsSpdxCheck { opts };
+
+        let success = ctx.run(example_dir);
+        assert!(!success);
+    }
+
+    #[test]
+    fn run_example_valid_03_default_pass() {
+        let manifest_dir = PathBuf::from(env!("CARGO_MANIFEST_DIR"));
+        let assets_dir = manifest_dir.join("tests/assets");
+        let example_dir = assets_dir.join("test-root-example-valid-03");
+
+        let opts = EsSpdxOptions::new();
+        let ctx = EsSpdxCheck { opts };
+
+        let success = ctx.run(example_dir);
+        assert!(success);
+    }
+
+    #[test]
+    fn run_example_valid_03_exclude_suffix_fail() {
+        let manifest_dir = PathBuf::from(env!("CARGO_MANIFEST_DIR"));
+        let assets_dir = manifest_dir.join("tests/assets");
+        let example_dir = assets_dir.join("test-root-example-valid-03");
+
+        let mut opts = EsSpdxOptions::new();
+        opts.exclude_dirs_suffix.remove(OsStr::new(".egg-info"));
+        let ctx = EsSpdxCheck { opts };
+
+        let success = ctx.run(example_dir);
+        assert!(!success);
+    }
+}
