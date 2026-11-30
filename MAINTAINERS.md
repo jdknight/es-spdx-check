@@ -20,6 +20,12 @@ To perform a single unit test run:
 cargo test
 ```
 
+To perform coverage checks:
+
+```
+cargo llvm-cov --no-cfg-coverage --html
+```
+
 ## Full checks
 
 Before any release, run various checks:
