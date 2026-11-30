@@ -1,0 +1,8 @@
+my-directory/
+.prefixed-dir*/
+*.suffixed-dir/
+!.git/
+!.xyz
+.sh
+!SomeSpecialFile
+Makefile

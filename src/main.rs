@@ -487,6 +487,110 @@ mod tests {
     }
 
     #[test]
+    fn setup_ignores_default() {
+        let res = setup(args(&[""]));
+        assert!(res.is_continue());
+        let (ctx, _) = res.continue_value().unwrap();
+
+        assert!(
+            ctx.opts.exclude_dirs_entire.contains(OsStr::new(".git")),
+            "exclude_dirs_entire was: {:?}",
+            ctx.opts.exclude_dirs_entire
+        );
+
+        assert!(
+            ctx.opts.target_extensions.contains(OsStr::new("sh")),
+            "target_extensions was: {:?}",
+            ctx.opts.target_extensions
+        );
+
+        assert!(
+            ctx.opts.target_names.contains(OsStr::new("makefile")),
+            "target_names was: {:?}",
+            ctx.opts.target_names
+        );
+    }
+
+    #[test]
+    fn setup_ignores_persisted() {
+        let manifest_dir = PathBuf::from(env!("CARGO_MANIFEST_DIR"));
+        let assets_dir = manifest_dir.join("tests/assets");
+        let mock_dir = assets_dir.join("test-root-ignores");
+
+        let res = setup(args(&["", mock_dir.to_str().unwrap()]));
+        assert!(res.is_continue());
+        let (ctx, _) = res.continue_value().unwrap();
+
+        assert!(
+            ctx.opts
+                .exclude_dirs_entire
+                .contains(OsStr::new("my-directory")),
+            "exclude_dirs_entire was: {:?}",
+            ctx.opts.exclude_dirs_entire
+        );
+
+        assert!(
+            ctx.opts
+                .exclude_dirs_prefix
+                .contains(OsStr::new(".prefixed-dir")),
+            "exclude_dirs_prefix was: {:?}",
+            ctx.opts.exclude_dirs_prefix
+        );
+
+        assert!(
+            ctx.opts
+                .exclude_dirs_suffix
+                .contains(OsStr::new(".suffixed-dir")),
+            "exclude_dirs_suffix was: {:?}",
+            ctx.opts.exclude_dirs_suffix
+        );
+
+        assert!(
+            !ctx.opts.exclude_dirs_entire.contains(OsStr::new(".git")),
+            "exclude_dirs_entire was: {:?}",
+            ctx.opts.exclude_dirs_entire
+        );
+
+        assert!(
+            ctx.opts.target_extensions.contains(OsStr::new("xyz")),
+            "target_extensions was: {:?}",
+            ctx.opts.target_extensions
+        );
+
+        assert!(
+            !ctx.opts.target_extensions.contains(OsStr::new("sh")),
+            "target_extensions was: {:?}",
+            ctx.opts.target_extensions
+        );
+
+        assert!(
+            !ctx.opts
+                .exclude_names
+                .contains(OsStr::new("somespecialfile")),
+            "exclude_names was: {:?}",
+            ctx.opts.exclude_names
+        );
+        assert!(
+            ctx.opts
+                .target_names
+                .contains(OsStr::new("somespecialfile")),
+            "target_names was: {:?}",
+            ctx.opts.target_names
+        );
+
+        assert!(
+            ctx.opts.exclude_names.contains(OsStr::new("makefile")),
+            "exclude_names was: {:?}",
+            ctx.opts.exclude_names
+        );
+        assert!(
+            !ctx.opts.target_names.contains(OsStr::new("makefile")),
+            "target_names was: {:?}",
+            ctx.opts.target_names
+        );
+    }
+
+    #[test]
     fn setup_include_invalid_empty_long_equal() {
         let res = setup(args(&["", "--include="]));
         assert!(res.is_break());
