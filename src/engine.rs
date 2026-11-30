@@ -5,6 +5,7 @@ use crate::options::EsSpdxOptions;
 use crate::process::READ_BUF_SIZE;
 use crate::process::process_file;
 use std::borrow::Cow;
+use std::ffi::OsStr;
 use std::path::Path;
 use std::path::PathBuf;
 use std::sync::atomic::AtomicBool;
@@ -115,43 +116,67 @@ impl EsSpdxCheck {
                     }
                 }
             // If this is a directory, check if we will walk it for files.
-            } else if file_type.is_dir() {
-                // Ignore directory if this is a perfect match on our directory
-                // exclude list.
-                if self.opts.exclude_dirs_entire.contains(&*file_name) {
-                    continue;
-                }
-
-                let name = file_name.as_encoded_bytes();
-
-                // Ignore directory if this directory starts with a prefix
-                // configuration we ignore.
-                if self
-                    .opts
-                    .exclude_dirs_prefix
-                    .iter()
-                    .any(|p| name.starts_with(p.as_encoded_bytes()))
-                {
-                    continue;
-                }
-
-                // Ignore directory if this directory ends with a suffix
-                // configuration we ignore.
-                if self
-                    .opts
-                    .exclude_dirs_suffix
-                    .iter()
-                    .any(|s| name.ends_with(s.as_encoded_bytes()))
-                {
-                    continue;
-                }
-
+            } else if file_type.is_dir() && self.matches_directory(&file_name) {
                 // A valid directory to process; walk it.
                 dir.push(file_name);
                 self.walk_files(dir, tx);
                 dir.pop();
             }
         }
+    }
+
+    /// Check if a directory entry matches a path to consider for processing.
+    ///
+    /// This call accepts a directory path and checks if the utility is
+    /// configured to process this directory. It will check against exclusion
+    /// sets and return a boolean on if it should be processed.
+    fn matches_directory(&self, path: &OsStr) -> bool {
+        // Ignore directory if this is a perfect match on our directory
+        // exclude list.
+        if self
+            .opts
+            .exclude_dirs_entire
+            .iter()
+            .any(|d| d.eq_ignore_ascii_case(path))
+        {
+            return false;
+        }
+
+        let name = path.as_encoded_bytes();
+
+        // Ignore directory if this directory starts with a prefix
+        // configuration we ignore.
+        if self
+            .opts
+            .exclude_dirs_prefix
+            .iter()
+            .map(|p| p.as_encoded_bytes())
+            .any(|p| {
+                name.split_at_checked(p.len())
+                    .is_some_and(|(head, _)| head.eq_ignore_ascii_case(p))
+            })
+        {
+            return false;
+        }
+
+        // Ignore directory if this directory ends with a suffix
+        // configuration we ignore.
+        if self
+            .opts
+            .exclude_dirs_suffix
+            .iter()
+            .map(|p| p.as_encoded_bytes())
+            .any(|p| {
+                name.len()
+                    .checked_sub(p.len())
+                    .and_then(|start| name.split_at_checked(start))
+                    .is_some_and(|(_, tail)| tail.eq_ignore_ascii_case(p))
+            })
+        {
+            return false;
+        }
+
+        true
     }
 
     /// Check if a file entry matches a target path to consider for processing.
