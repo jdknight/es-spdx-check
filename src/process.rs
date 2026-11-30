@@ -300,6 +300,15 @@ mod tests {
     use std::path::PathBuf;
 
     #[test]
+    fn process_file_missing() {
+        let mut path = PathBuf::from(env!("CARGO_MANIFEST_DIR"));
+        path.push("this-file-does-not-exist");
+
+        let mut buf = [0u8; READ_BUF_SIZE];
+        assert!(!process_file(path.as_path(), &mut buf));
+    }
+
+    #[test]
     fn process_file_spdx_valid_complex() {
         let mut path = PathBuf::from(env!("CARGO_MANIFEST_DIR"));
         path.push("tests/assets/spdx-check-valid-complex.txt");
