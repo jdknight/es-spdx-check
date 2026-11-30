@@ -131,18 +131,22 @@ impl EsSpdxCheck {
     /// configured to process this directory. It will check against exclusion
     /// sets and return a boolean on if it should be processed.
     fn matches_directory(&self, path: &OsStr) -> bool {
+        let name = path.as_encoded_bytes();
+
+        // Ensure directory name is in lowercase.
+        let mut stack_buf = [0u8; 512];
+        let dst = &mut stack_buf[..name.len()];
+        dst.copy_from_slice(name);
+        dst.make_ascii_lowercase();
+        let lower_name: &[u8] = dst;
+
         // Ignore directory if this is a perfect match on our directory
         // exclude list.
-        if self
-            .opts
-            .exclude_dirs_entire
-            .iter()
-            .any(|d| d.eq_ignore_ascii_case(path))
-        {
+        if self.opts.exclude_dirs_entire.contains(unsafe {
+            OsStr::from_encoded_bytes_unchecked(lower_name)
+        }) {
             return false;
         }
-
-        let name = path.as_encoded_bytes();
 
         // Ignore directory if this directory starts with a prefix
         // configuration we ignore.
@@ -150,11 +154,7 @@ impl EsSpdxCheck {
             .opts
             .exclude_dirs_prefix
             .iter()
-            .map(|p| p.as_encoded_bytes())
-            .any(|p| {
-                name.split_at_checked(p.len())
-                    .is_some_and(|(head, _)| head.eq_ignore_ascii_case(p))
-            })
+            .any(|p| lower_name.starts_with(p.as_encoded_bytes()))
         {
             return false;
         }
@@ -165,13 +165,7 @@ impl EsSpdxCheck {
             .opts
             .exclude_dirs_suffix
             .iter()
-            .map(|p| p.as_encoded_bytes())
-            .any(|p| {
-                name.len()
-                    .checked_sub(p.len())
-                    .and_then(|start| name.split_at_checked(start))
-                    .is_some_and(|(_, tail)| tail.eq_ignore_ascii_case(p))
-            })
+            .any(|p| lower_name.ends_with(p.as_encoded_bytes()))
         {
             return false;
         }
