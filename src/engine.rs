@@ -6,7 +6,6 @@ use crate::process::READ_BUF_SIZE;
 use crate::process::process_file;
 use std::borrow::Cow;
 use std::ffi::OsStr;
-use std::path::Path;
 use std::path::PathBuf;
 use std::sync::atomic::AtomicBool;
 use std::sync::atomic::Ordering;
@@ -14,6 +13,12 @@ use std::sync::mpsc;
 
 /// Queue capacity for internal MPSC used to process files in threads.
 const QUEUE_CAPACITY: usize = 512;
+
+/// Maximum length of a path to consider.
+#[cfg(windows)]
+const MAX_PATH_LEN: usize = 1024;
+#[cfg(not(windows))]
+const MAX_PATH_LEN: usize = 256;
 
 pub struct EsSpdxCheck {
     /// Runtime options for this utility run.
@@ -70,8 +75,12 @@ impl EsSpdxCheck {
                 });
             }
 
-            // Walk the root directory for any files to process.
+            // Prepare a buffer to walk on. Attempt to reserve some spacing
+            // ahead of time to avoid increasing while walking.
             let mut path_buf = root;
+            path_buf.reserve(1024);
+
+            // Walk the root directory for any files to process.
             self.walk_files(&mut path_buf, &tx);
 
             // Signal we are done processing.
@@ -104,12 +113,10 @@ impl EsSpdxCheck {
 
             // If this is a file, check if we should process it.
             if file_type.is_file() {
-                if self.matches_file(Path::new(&file_name)) {
+                if self.matches_file(&file_name) {
                     // File matches an extension/name we aim to process. Push
                     // this file to a process thread to scan.
-                    dir.push(file_name);
-                    let send_res = tx.send(dir.clone());
-                    dir.pop();
+                    let send_res = tx.send(dir.join(file_name));
 
                     if send_res.is_err() {
                         break;
@@ -134,7 +141,7 @@ impl EsSpdxCheck {
         let name = path.as_encoded_bytes();
 
         // Ensure directory name is in lowercase.
-        let mut stack_buf = [0u8; 512];
+        let mut stack_buf = [0u8; MAX_PATH_LEN];
         let dst = &mut stack_buf[..name.len()];
         dst.copy_from_slice(name);
         dst.make_ascii_lowercase();
@@ -179,48 +186,39 @@ impl EsSpdxCheck {
     /// to process such a file. It will compare the detected file extension
     /// or even the file name (based on configured targets) and return a
     /// boolean on if it should be processed.
-    fn matches_file(&self, path: &Path) -> bool {
-        // Check if this file name matches a file to exclude.
-        #[allow(clippy::collapsible_if)]
-        if let Some(name) = path.file_name() {
-            if self
-                .opts
-                .exclude_names
-                .iter()
-                .any(|t| t.eq_ignore_ascii_case(name))
-            {
-                return false;
-            }
+    fn matches_file(&self, path: &OsStr) -> bool {
+        let name = path.as_encoded_bytes();
+
+        // Ensure directory name is in lowercase.
+        let mut stack_buf = [0u8; MAX_PATH_LEN];
+        let dst = &mut stack_buf[..name.len()];
+        dst.copy_from_slice(name);
+        dst.make_ascii_lowercase();
+        let lower_name: &OsStr =
+            unsafe { OsStr::from_encoded_bytes_unchecked(dst) };
+
+        // Ignore file name if this is a perfect match on our name exclude list.
+        if self.opts.exclude_names.contains(lower_name) {
+            return false;
         }
 
         // Check if we have a match for this entry for any registered
         // extension.
         #[allow(clippy::collapsible_if)]
-        if let Some(ext) = path.extension() {
-            if self
-                .opts
-                .target_extensions
-                .iter()
-                .any(|t| t.eq_ignore_ascii_case(ext))
-            {
-                return true;
+        if let Some(idx) = dst.iter().rposition(|&b| b == b'.') {
+            if idx > 0 {
+                let lower_ext = unsafe {
+                    OsStr::from_encoded_bytes_unchecked(&dst[idx + 1..])
+                };
+
+                if self.opts.target_extensions.contains(lower_ext) {
+                    return true;
+                }
             }
         }
 
-        // Check if we have a match for the full file name.
-        #[allow(clippy::collapsible_if)]
-        if let Some(name) = path.file_name() {
-            if self
-                .opts
-                .target_names
-                .iter()
-                .any(|t| t.eq_ignore_ascii_case(name))
-            {
-                return true;
-            }
-        }
-
-        false
+        // Use file name if this is a perfect match on our name include list.
+        self.opts.target_names.contains(lower_name)
     }
 }
 
