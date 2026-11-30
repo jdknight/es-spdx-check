@@ -158,6 +158,48 @@ mod tests {
     }
 
     #[test]
+    fn parse_pattern_empty_direct() {
+        let input = "";
+        assert_eq!(parse_pattern(input), None);
+    }
+
+    #[test]
+    fn parse_pattern_empty_directory_posix() {
+        let input = "/";
+        assert_eq!(parse_pattern(input), None);
+    }
+
+    #[test]
+    fn parse_pattern_empty_directory_windows() {
+        let input = "\\";
+        assert_eq!(parse_pattern(input), None);
+    }
+
+    #[test]
+    fn parse_pattern_empty_exclude_hint() {
+        let input = "!";
+        assert_eq!(parse_pattern(input), None);
+    }
+
+    #[test]
+    fn parse_pattern_empty_extension_hint() {
+        let input = ".";
+        assert_eq!(parse_pattern(input), None);
+    }
+
+    #[test]
+    fn parse_pattern_empty_mixed() {
+        let input = "!/";
+        assert_eq!(parse_pattern(input), None);
+    }
+
+    #[test]
+    fn parse_pattern_empty_wildcard_hint() {
+        let input = "***";
+        assert_eq!(parse_pattern(input), None);
+    }
+
+    #[test]
     fn parse_pattern_file_extension_include_hint() {
         let input = "!.awesome.ext";
         let output = Pattern::ExtensionInclude(OsString::from("awesome.ext"));
