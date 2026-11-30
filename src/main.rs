@@ -377,7 +377,7 @@ mod tests {
         let code = res.break_value().unwrap();
         assert_eq!(code, ExitCode::from(2));
     }
-    
+
     #[test]
     fn setup_exclude_invalid_missing_long_space() {
         let res = setup(args(&["", "--exclude"]));
