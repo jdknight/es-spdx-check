@@ -194,10 +194,12 @@ impl EsSpdxOptions {
                     self.target_extensions.remove(&slug);
                 }
                 Pattern::NameInclude(slug) => {
+                    self.exclude_names.remove(&slug);
                     self.target_names.insert(slug);
                 }
                 Pattern::NameExclude(slug) => {
                     self.target_names.remove(&slug);
+                    self.exclude_names.insert(slug);
                 }
             }
         }
@@ -781,7 +783,8 @@ mod tests {
         let mut opts = EsSpdxOptions::new();
 
         let target_to_add = OsString::from("test.ext");
-        let target_to_rmv = OsString::from("credentials.yml");
+        let target_to_rmv1 = OsString::from("makefile"); // default yes
+        let target_to_rmv2 = OsString::from("credentials.yml"); // default no
 
         assert!(
             !opts.exclude_names.contains(&target_to_add),
@@ -797,21 +800,35 @@ mod tests {
         );
 
         assert!(
-            opts.exclude_names.contains(&target_to_rmv),
-            "expected {:?} to contain {:?}",
+            !opts.exclude_names.contains(&target_to_rmv1),
+            "not expected {:?} to contain {:?}",
             opts.exclude_names,
-            target_to_rmv
+            target_to_rmv1
         );
         assert!(
-            !opts.target_names.contains(&target_to_rmv),
+            opts.target_names.contains(&target_to_rmv1),
+            "expected {:?} to contain {:?}",
+            opts.target_names,
+            target_to_rmv1
+        );
+
+        assert!(
+            opts.exclude_names.contains(&target_to_rmv2),
+            "expected {:?} to contain {:?}",
+            opts.exclude_names,
+            target_to_rmv2
+        );
+        assert!(
+            !opts.target_names.contains(&target_to_rmv2),
             "not expected {:?} to contain {:?}",
             opts.target_names,
-            target_to_rmv
+            target_to_rmv2
         );
 
         opts.update_patterns(vec![
             Pattern::NameInclude(target_to_add.clone()),
-            Pattern::NameExclude(target_to_rmv.clone()),
+            Pattern::NameExclude(target_to_rmv1.clone()),
+            Pattern::NameExclude(target_to_rmv2.clone()),
         ]);
 
         assert!(
@@ -828,16 +845,29 @@ mod tests {
         );
 
         assert!(
-            opts.exclude_names.contains(&target_to_rmv),
+            opts.exclude_names.contains(&target_to_rmv1),
             "expected {:?} to contain {:?}",
             opts.exclude_names,
-            target_to_rmv
+            target_to_rmv1
         );
         assert!(
-            !opts.target_names.contains(&target_to_rmv),
+            !opts.target_names.contains(&target_to_rmv1),
             "not expected {:?} to contain {:?}",
             opts.target_names,
-            target_to_rmv
+            target_to_rmv1
+        );
+
+        assert!(
+            opts.exclude_names.contains(&target_to_rmv2),
+            "expected {:?} to contain {:?}",
+            opts.exclude_names,
+            target_to_rmv2
+        );
+        assert!(
+            !opts.target_names.contains(&target_to_rmv2),
+            "not expected {:?} to contain {:?}",
+            opts.target_names,
+            target_to_rmv2
         );
     }
 
