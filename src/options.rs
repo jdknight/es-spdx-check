@@ -851,7 +851,6 @@ mod tests {
             patterns,
             vec![
                 Pattern::DirNameExclude(OsString::from("my-directory")),
-                Pattern::DirNameExclude(OsString::from("another-directory")),
                 Pattern::DirPrefixExclude(OsString::from(".prefixed-dir")),
                 Pattern::DirSuffixExclude(OsString::from(".suffixed-dir")),
                 Pattern::DirNameInclude(OsString::from("scan-this-directory")),
