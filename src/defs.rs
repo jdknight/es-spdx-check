@@ -163,8 +163,8 @@ pub const DEFAULT_TARGET_NAMES: &[&str] = &[
 /// Default list used for directories to exclude/ignore.
 #[rustfmt::skip]
 pub const DEFAULT_EXCLUDE_DIR_ENTIRE_LIST: &[&str] = &[
-    ".AppleDouble",
     ".angular",
+    ".appledouble",
     ".astro",
     ".bzr",
     ".cargo",
@@ -194,23 +194,23 @@ pub const DEFAULT_EXCLUDE_DIR_ENTIRE_LIST: &[&str] = &[
     ".vs",
     ".vscode",
     ".xmake",
-    "CVS",
-    "Debug",
-    "LC_MESSAGES",
-    "Pods",
-    "Release",
     "__pycache__",
     "_build",
     "_tmp",
     "cache",
     "coverage",
+    "cvs",
+    "debug",
     "deps",
     "dist",
     "htmlcov",
+    "lc_messages",
     "node_modules",
     "obj",
     "out",
     "output",
+    "pods",
+    "release",
     "target",
     "temp",
     "tmp",
@@ -275,11 +275,22 @@ mod tests {
 
     #[test]
     fn default_target_patterns_are_lowercase() {
-        assert!(
-            DEFAULT_TARGET_EXTENSIONS
-                .iter()
-                .all(|p| *p == p.to_lowercase())
-        );
-        assert!(DEFAULT_TARGET_NAMES.iter().all(|p| *p == p.to_lowercase()));
+        let lists: [&[&str]; 6] = [
+            DEFAULT_TARGET_EXTENSIONS,
+            DEFAULT_TARGET_NAMES,
+            DEFAULT_EXCLUDE_DIR_PREFIX_LIST,
+            DEFAULT_EXCLUDE_DIR_SUFFIX_LIST,
+            DEFAULT_EXCLUDE_DIR_ENTIRE_LIST,
+            DEFAULT_EXCLUDE_NAME_ENTIRE_LIST,
+        ];
+
+        for list in lists {
+            for item in list {
+                assert!(
+                    !item.chars().any(char::is_uppercase),
+                    "Expected lowercase, found: {item}"
+                );
+            }
+        }
     }
 }
