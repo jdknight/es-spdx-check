@@ -314,20 +314,23 @@ fn print_help() {
         "{}",
         format!(
             r#"
-Usage: {ESSPDX_PKG_NAME} [OPTIONS] [DIR]
+Usage: {ESSPDX_PKG_NAME} [OPTIONS...] [DIRECTORY]
 
 Arguments:
-  [DIR]                 Directory to scan (defaults to working directory)
+  [DIRECTORY]           Directory to scan (defaults to working directory)
 
 Options:
-  --exclude, -e <dir>   Exclude directories from the scan
-  --generate-ignore     Generating the default ".esspdxignore" configuration
+  --exclude PATH, --exclude=PATH, -e PATH
+                        Exclude paths from the scan
+  --generate-ignore     Generating a default ".esspdxignore" configuration
   --help, -h            Print help
-  --include, -i <dir>   Re-include filtered directories to be scanned
+  --include PATH, --include=PATH, -i PATH
+                        Include paths to be scanned
   --show-configuration  Output the configuration to be used for scanning
   --verbose, -v         Enable verbose prints
   --version, -V         Print version
-  --workers, -w         Configure how many worker threads to use
+  --workers N, --workers=N, -w N
+                        Configure how many worker threads to use
 "#
         )
         .trim()
