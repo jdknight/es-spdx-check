@@ -1,0 +1,85 @@
+.\" es-spdx-check man page
+
+.TH es-spdx-check 1 "November 2026" "0.2" "es-spdx-check man page"
+
+.SH NAME
+es-spdx-check - Utility to scan source files for SPDX license expressions.
+
+.SH SYNOPSIS
+es-spdx-check [\fIOPTION\fR]... [\fIDIRECTORY\fR]
+
+.SH DESCRIPTION
+The Extremely Simple SPDX Check is a utility which can scan source files in
+the provided DIRECTORY (or working directory) and report if valid SPDX
+license expressions are set.
+
+.SH OPTIONS
+.TP
+.BI \-\-exclude " PATH" \c
+, \c
+.BI \-\-exclude= PATH \c
+, \c
+.BI \-e " PATH"
+Exclude directories from the scan.
+.TP
+.BR \-\-generate-ignore
+Generating a default ".esspdxignore" configuration.
+.TP
+.BR \-\-help ", " \-h
+Show the utility's usage options.
+.TP
+.BI \-\-include " PATH" \c
+, \c
+.BI \-\-include= PATH \c
+, \c
+.BI \-i " PATH"
+Include paths to be scanned.
+.TP
+.BR \-\-show-configuration
+Output the configuration to be used for scanning.
+.TP
+.BR \-\-verbose ", " \-v
+Show additional messages.
+.TP
+.BR \-\-version ", " \-V
+Show the version.
+.TP
+.BI \-\-workers " N" \c
+, \c
+.BI \-\-workers= N \c
+, \c
+.BI \-w " N"
+Configure how many worker threads to use.
+
+.SH EXAMPLES
+.PP
+Scan the working directory:
+.PP
+.RS 4
+.EX
+$ \fBes\-spdx\-check\fP
+.EE
+.RE
+.PP
+Scan a specific directory:
+.PP
+.RS 4
+.EX
+$ \fBes\-spdx\-check src/\fP
+.EE
+.RE
+.PP
+Exclude directories from a scan using
+.BR \-\-exclude :
+.PP
+.RS 4
+.EX
+$ \fBes\-spdx\-check \-\-exclude tests/\fP
+.EE
+.RE
+
+.SH REPORTING BUGS
+Report bugs to: <https://github.com/jdknight/es-spdx-check/issues>
+
+.SH SEE ALSO
+Homepage <https://github.com/jdknight/es-spdx-check/>
