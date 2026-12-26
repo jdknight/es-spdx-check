@@ -10,7 +10,7 @@ report if valid [SPDX license expressions][spdx-license-nfo] are set.
 
 ## Installation
 
-This tool can be installed using [pip][pip] or [pipx][pipx]:
+This tool can be installed using [pip][pip], [pipx][pipx] or [cargo][cargo]:
 
 ```shell
 pipx install es-spdx-check
@@ -76,6 +76,7 @@ tests/
 ```
 
 
+[cargo]: https://doc.rust-lang.org/cargo/commands/cargo.html
 [pip]: https://pip.pypa.io/
 [pipx]: https://pipx.pypa.io/
 [spdx-license-nfo]: https://spdx.dev/learn/handling-license-info/
