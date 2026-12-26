@@ -213,17 +213,26 @@ impl EsSpdxCheck {
 
         // Check if we have a match for this entry for any registered
         // extension.
-        #[allow(clippy::collapsible_if)]
-        if let Some(idx) = lower_name.iter().rposition(|&b| b == b'.') {
-            if idx > 0 {
+        let mut matched = false;
+
+        for (idx, &b) in lower_name.iter().enumerate().rev() {
+            if b == b'.' {
                 let lower_ext = unsafe {
                     OsStr::from_encoded_bytes_unchecked(&lower_name[idx + 1..])
                 };
 
+                if self.opts.exclude_extensions.contains(lower_ext) {
+                    return false;
+                }
+
                 if self.opts.target_extensions.contains(lower_ext) {
-                    return true;
+                    matched = true;
                 }
             }
+        }
+
+        if matched {
+            return true;
         }
 
         // Use file name if this is a perfect match on our name include list.
@@ -267,13 +276,43 @@ mod tests {
     }
 
     #[test]
-    fn run_example_invalid_01_exclude_pass() {
+    fn run_example_invalid_01_exclude_extension_fail() {
         let manifest_dir = PathBuf::from(env!("CARGO_MANIFEST_DIR"));
         let assets_dir = manifest_dir.join("tests/assets");
         let example_dir = assets_dir.join("test-root-example-invalid-01");
 
         let mut opts = EsSpdxOptions::new();
-        opts.exclude_names.insert("test.c".into());
+        opts.exclude_extensions.insert("min.c".into());
+        let ctx = EsSpdxCheck { opts };
+
+        let success = ctx.run(example_dir);
+        assert!(!success);
+    }
+
+    #[test]
+    fn run_example_invalid_01_exclude_extension_pass() {
+        let manifest_dir = PathBuf::from(env!("CARGO_MANIFEST_DIR"));
+        let assets_dir = manifest_dir.join("tests/assets");
+        let example_dir = assets_dir.join("test-root-example-invalid-01");
+
+        let mut opts = EsSpdxOptions::new();
+        opts.exclude_names.insert("missing.c".into());
+        opts.exclude_extensions.insert("min.c".into());
+        let ctx = EsSpdxCheck { opts };
+
+        let success = ctx.run(example_dir);
+        assert!(success);
+    }
+
+    #[test]
+    fn run_example_invalid_01_exclude_files_pass() {
+        let manifest_dir = PathBuf::from(env!("CARGO_MANIFEST_DIR"));
+        let assets_dir = manifest_dir.join("tests/assets");
+        let example_dir = assets_dir.join("test-root-example-invalid-01");
+
+        let mut opts = EsSpdxOptions::new();
+        opts.exclude_names.insert("missing.c".into());
+        opts.exclude_names.insert("missing.min.c".into());
         let ctx = EsSpdxCheck { opts };
 
         let success = ctx.run(example_dir);

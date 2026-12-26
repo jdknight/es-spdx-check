@@ -4,6 +4,7 @@
 use crate::defs::DEFAULT_EXCLUDE_DIR_ENTIRE_LIST;
 use crate::defs::DEFAULT_EXCLUDE_DIR_PREFIX_LIST;
 use crate::defs::DEFAULT_EXCLUDE_DIR_SUFFIX_LIST;
+use crate::defs::DEFAULT_EXCLUDE_EXTENSIONS_ENTIRE_LIST;
 use crate::defs::DEFAULT_EXCLUDE_NAME_ENTIRE_LIST;
 use crate::defs::DEFAULT_TARGET_EXTENSIONS;
 use crate::defs::DEFAULT_TARGET_NAMES;
@@ -26,6 +27,9 @@ pub struct EsSpdxOptions {
 
     /// Set of suffix values when considering directories to exclude.
     pub exclude_dirs_suffix: HashSet<OsString>,
+
+    /// Set of extensions to be excluded from checks.
+    pub exclude_extensions: HashSet<OsString>,
 
     /// Set of full name files to be excluded from checks.
     pub exclude_names: HashSet<OsString>,
@@ -67,6 +71,13 @@ impl EsSpdxOptions {
                 .map(OsString::from)
                 .collect();
 
+        // Track the extensions we exclude.
+        let exclude_extensions: HashSet<OsString> =
+            DEFAULT_EXCLUDE_EXTENSIONS_ENTIRE_LIST
+                .iter()
+                .map(OsString::from)
+                .collect();
+
         // Track the file names we exclude (full name).
         let exclude_names: HashSet<OsString> = DEFAULT_EXCLUDE_NAME_ENTIRE_LIST
             .iter()
@@ -91,6 +102,7 @@ impl EsSpdxOptions {
             exclude_dirs_entire,
             exclude_dirs_prefix,
             exclude_dirs_suffix,
+            exclude_extensions,
             exclude_names,
             target_extensions,
             target_names,
@@ -120,6 +132,7 @@ impl EsSpdxOptions {
                 }
                 Pattern::ExtensionExclude(slug) => {
                     self.target_extensions.remove(&slug);
+                    self.exclude_extensions.insert(slug);
                 }
                 Pattern::NameExclude(slug) => {
                     self.target_names.remove(&slug);
@@ -152,6 +165,7 @@ impl EsSpdxOptions {
                     self.exclude_dirs_suffix.remove(&slug);
                 }
                 Pattern::ExtensionExclude(slug) => {
+                    self.exclude_extensions.remove(&slug);
                     self.target_extensions.insert(slug);
                 }
                 Pattern::NameExclude(slug) => {
@@ -188,10 +202,12 @@ impl EsSpdxOptions {
                     self.exclude_dirs_entire.remove(&slug);
                 }
                 Pattern::ExtensionInclude(slug) => {
+                    self.exclude_extensions.remove(&slug);
                     self.target_extensions.insert(slug);
                 }
                 Pattern::ExtensionExclude(slug) => {
                     self.target_extensions.remove(&slug);
+                    self.exclude_extensions.insert(slug);
                 }
                 Pattern::NameInclude(slug) => {
                     self.exclude_names.remove(&slug);
@@ -234,6 +250,16 @@ impl EsSpdxOptions {
             sorted.sort();
 
             println!("\n(excluded directories; suffixes)");
+            for entry in sorted {
+                println!("{}", entry.to_string_lossy());
+            }
+        }
+
+        if !self.exclude_extensions.is_empty() {
+            let mut sorted: Vec<_> = self.exclude_extensions.iter().collect();
+            sorted.sort();
+
+            println!("\n(excluded extensions)");
             for entry in sorted {
                 println!("{}", entry.to_string_lossy());
             }
@@ -584,6 +610,12 @@ mod tests {
 
         let target = OsString::from("test.ext");
         assert!(
+            !opts.exclude_extensions.contains(&target),
+            "not expected {:?} to contain {:?}",
+            opts.exclude_extensions,
+            target
+        );
+        assert!(
             !opts.target_extensions.contains(&target),
             "not expected {:?} to contain {:?}",
             opts.target_extensions,
@@ -593,6 +625,12 @@ mod tests {
         opts.add_excludes(vec![Pattern::ExtensionExclude(target.clone())]);
 
         let target = OsString::from("test.ext");
+        assert!(
+            opts.exclude_extensions.contains(&target),
+            "expected {:?} to contain {:?}",
+            opts.exclude_extensions,
+            target
+        );
         assert!(
             !opts.target_extensions.contains(&target),
             "not expected {:?} to contain {:?}",
@@ -607,6 +645,12 @@ mod tests {
 
         let target = OsString::from("rs");
         assert!(
+            !opts.exclude_extensions.contains(&target),
+            "not expected {:?} to contain {:?}",
+            opts.exclude_extensions,
+            target
+        );
+        assert!(
             opts.target_extensions.contains(&target),
             "expected {:?} to contain {:?}",
             opts.target_extensions,
@@ -616,6 +660,12 @@ mod tests {
         opts.add_excludes(vec![Pattern::ExtensionExclude(target.clone())]);
 
         let target = OsString::from("rs");
+        assert!(
+            opts.exclude_extensions.contains(&target),
+            "expected {:?} to contain {:?}",
+            opts.exclude_extensions,
+            target
+        );
         assert!(
             !opts.target_extensions.contains(&target),
             "not expected {:?} to contain {:?}",
@@ -630,6 +680,12 @@ mod tests {
 
         let target = OsString::from("rs");
         assert!(
+            !opts.exclude_extensions.contains(&target),
+            "not expected {:?} to contain {:?}",
+            opts.exclude_extensions,
+            target
+        );
+        assert!(
             opts.target_extensions.contains(&target),
             "expected {:?} to contain {:?}",
             opts.target_extensions,
@@ -638,6 +694,12 @@ mod tests {
 
         opts.remove_excludes(vec![Pattern::ExtensionExclude(target.clone())]);
 
+        assert!(
+            !opts.exclude_extensions.contains(&target),
+            "not expected {:?} to contain {:?}",
+            opts.exclude_extensions,
+            target
+        );
         assert!(
             opts.target_extensions.contains(&target),
             "expected {:?} to contain {:?}",
@@ -652,6 +714,12 @@ mod tests {
 
         let target = OsString::from("test.ext");
         assert!(
+            !opts.exclude_extensions.contains(&target),
+            "not expected {:?} to contain {:?}",
+            opts.exclude_extensions,
+            target
+        );
+        assert!(
             !opts.target_extensions.contains(&target),
             "not expected {:?} to contain {:?}",
             opts.target_extensions,
@@ -660,6 +728,12 @@ mod tests {
 
         opts.remove_excludes(vec![Pattern::ExtensionExclude(target.clone())]);
 
+        assert!(
+            !opts.exclude_extensions.contains(&target),
+            "not expected {:?} to contain {:?}",
+            opts.exclude_extensions,
+            target
+        );
         assert!(
             opts.target_extensions.contains(&target),
             "expected {:?} to contain {:?}",
@@ -676,12 +750,24 @@ mod tests {
         let target_to_rmv = OsString::from("rs");
 
         assert!(
+            !opts.exclude_extensions.contains(&target_to_add),
+            "not expected {:?} to contain {:?}",
+            opts.exclude_extensions,
+            target_to_add
+        );
+        assert!(
             !opts.target_extensions.contains(&target_to_add),
             "not expected {:?} to contain {:?}",
             opts.target_extensions,
             target_to_add
         );
 
+        assert!(
+            !opts.exclude_extensions.contains(&target_to_rmv),
+            "not expected {:?} to contain {:?}",
+            opts.exclude_extensions,
+            target_to_rmv
+        );
         assert!(
             opts.target_extensions.contains(&target_to_rmv),
             "expected {:?} to contain {:?}",
@@ -695,12 +781,24 @@ mod tests {
         ]);
 
         assert!(
+            !opts.exclude_extensions.contains(&target_to_add),
+            "not expected {:?} to contain {:?}",
+            opts.exclude_extensions,
+            target_to_add
+        );
+        assert!(
             opts.target_extensions.contains(&target_to_add),
             "expected {:?} to contain {:?}",
             opts.target_extensions,
             target_to_add
         );
 
+        assert!(
+            opts.exclude_extensions.contains(&target_to_rmv),
+            "expected {:?} to contain {:?}",
+            opts.exclude_extensions,
+            target_to_rmv
+        );
         assert!(
             !opts.target_extensions.contains(&target_to_rmv),
             "not expected {:?} to contain {:?}",
