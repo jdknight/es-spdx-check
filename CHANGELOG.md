@@ -1,4 +1,4 @@
-## Development
+## 2026-12-26
 
 - Ignore minified JavaScript files
 - Support ignoring inner extensions while capturing outer extensions
