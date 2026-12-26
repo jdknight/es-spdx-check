@@ -232,6 +232,7 @@ pub const DEFAULT_EXCLUDE_DIR_SUFFIX_LIST: &[&str] = &[
 /// Default list used for extensions to exclude/ignore.
 #[rustfmt::skip]
 pub const DEFAULT_EXCLUDE_EXTENSIONS_ENTIRE_LIST: &[&str] = &[
+    "min.js",
 ];
 
 /// Default list used for file names to exclude/ignore.

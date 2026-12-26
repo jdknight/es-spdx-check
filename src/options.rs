@@ -366,6 +366,14 @@ mod tests {
             target
         );
 
+        let target = OsString::from("min.js");
+        assert!(
+            opts.exclude_extensions.contains(&target),
+            "expected {:?} to contain {:?}",
+            opts.exclude_extensions,
+            target
+        );
+
         let target = OsString::from("config.yml");
         assert!(
             opts.exclude_names.contains(&target),
@@ -660,6 +668,75 @@ mod tests {
         opts.add_excludes(vec![Pattern::ExtensionExclude(target.clone())]);
 
         let target = OsString::from("rs");
+        assert!(
+            opts.exclude_extensions.contains(&target),
+            "expected {:?} to contain {:?}",
+            opts.exclude_extensions,
+            target
+        );
+        assert!(
+            !opts.target_extensions.contains(&target),
+            "not expected {:?} to contain {:?}",
+            opts.target_extensions,
+            target
+        );
+    }
+
+    #[test]
+    fn opts_file_extensions_existing_change() {
+        let mut opts = EsSpdxOptions::new();
+
+        let target = OsString::from("min.js");
+        assert!(
+            opts.exclude_extensions.contains(&target),
+            "expected {:?} to contain {:?}",
+            opts.exclude_extensions,
+            target
+        );
+        assert!(
+            !opts.target_extensions.contains(&target),
+            "not expected {:?} to contain {:?}",
+            opts.target_extensions,
+            target
+        );
+
+        opts.remove_excludes(vec![Pattern::ExtensionExclude(target.clone())]);
+
+        assert!(
+            !opts.exclude_extensions.contains(&target),
+            "not expected {:?} to contain {:?}",
+            opts.exclude_extensions,
+            target
+        );
+        assert!(
+            opts.target_extensions.contains(&target),
+            "expected {:?} to contain {:?}",
+            opts.target_extensions,
+            target
+        );
+    }
+
+    #[test]
+    fn opts_file_extensions_existing_nochange() {
+        let mut opts = EsSpdxOptions::new();
+
+        let target = OsString::from("min.js");
+        assert!(
+            opts.exclude_extensions.contains(&target),
+            "expected {:?} to contain {:?}",
+            opts.exclude_extensions,
+            target
+        );
+        assert!(
+            !opts.target_extensions.contains(&target),
+            "not expected {:?} to contain {:?}",
+            opts.target_extensions,
+            target
+        );
+
+        opts.add_excludes(vec![Pattern::ExtensionExclude(target.clone())]);
+
+        let target = OsString::from("min.js");
         assert!(
             opts.exclude_extensions.contains(&target),
             "expected {:?} to contain {:?}",
