@@ -43,8 +43,9 @@ update:
 cargo update
 ```
 
-Set the current release date in `CHANGELOG.md` and in
-`Documentation/es-spdx-check.1`.
+Set the release date and version in `Documentation/es-spdx-check.1`.
+
+Set the release date in `CHANGELOG.md`.
 
 Prepare a local commit with the summary `es-spdx-check <version>`.
 
