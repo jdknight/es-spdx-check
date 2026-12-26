@@ -1,3 +1,8 @@
+## Development
+
+- Ignore minified JavaScript files
+- Support ignoring inner extensions while capturing outer extensions
+
 ## 2026-11-30
 
 - Added C++ template extensions to default scan list
